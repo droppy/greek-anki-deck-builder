@@ -20,11 +20,13 @@ greek-anki/
 │   ├── __init__.py                  # Version
 │   ├── __main__.py                  # python -m math_anki entrypoint
 │   ├── cli.py                       # Click CLI — all commands
-│   ├── config.py                    # Fields, CSS, templates, level definitions
-│   ├── problems.py                  # Deterministic problem generator (8 levels)
-│   ├── generator.py                 # Claude API: batch hints, fun facts, ordering
+│   ├── config.py                    # Fields, CSS, templates, 24-level definitions (kind-tagged)
+│   ├── problems.py                  # Problem protocol + int/missing/compare kinds + dispatcher
+│   ├── fraction_problems.py         # FractionProblem + add/sub/simplify/multiply generators
+│   ├── visual_problems.py           # VisualProblem + clock/shape/coin SVG builders
+│   ├── generator.py                 # Claude API: batch hints (per-kind prompt template)
 │   ├── cache.py                     # SQLite cache (problem_key + age composite key)
-│   └── deck_builder.py             # Assemble problems + hints into APKG
+│   └── deck_builder.py             # Assemble problems + hints into APKG (+ SVG→PNG media)
 ├── russian_abc/                     # Russian alphabet deck for English-speaking kids
 │   ├── __init__.py                  # Version
 │   ├── __main__.py                  # python -m russian_abc entrypoint
@@ -58,7 +60,9 @@ greek-anki/
 ├── prompts/
 │   ├── card_prompt.txt              # Greek card prompt template
 │   ├── math/
-│   │   ├── hint_prompt.txt          # Math hint/mnemonic prompt (age-tunable)
+│   │   ├── hint_prompt.txt          # Arithmetic hint prompt (int/missing/compare, age-tunable)
+│   │   ├── fraction_hint_prompt.txt # Fraction hint prompt (pizza/bar models, age-tunable)
+│   │   ├── visual_hint_prompt.txt   # Clock/shape/money hint prompt (image described verbally)
 │   │   └── order_prompt.txt         # Pedagogical ordering prompt
 │   ├── russian_abc/
 │   │   ├── mnemonic_prompt.txt      # Letter mnemonic prompt (age/gender-tunable)
@@ -170,39 +174,91 @@ python -m greek_anki cache-status --freq-db freq_list.sq3 --range 1 5000
 
 ### Key Details
 
-- Problems generated deterministically by `problems.py`; Claude API generates only hints, fun facts, and difficulty ratings
-- 9 levels: L1 addition (55), L2 subtraction (55), L3 mixed +/- (110), L4 basic multiplication (17 — 1–5 × 1–5 plus 6×6, 7×7; starter set for 1st-graders), L5 division (81), L6 two-digit+ (90), L7 two-digit- (90), L8 mixed all (603), L9 full multiplication tables (45 — 1–9 × 1–9)
-- Level definitions in `config.py` normally use `a_range`/`b_range`; the optional `pairs` key lets a level specify an explicit list of `(a, b)` operand pairs instead (used by L4)
+- Problems generated deterministically; Claude API generates only hints, fun facts, and difficulty ratings
+- **25 levels, L1-24 ordered by difficulty for a grade 1-3 child; L25 appended later so existing level numbers in `math.bat` don't shift** (run `python -m math_anki levels` for the live list with counts). Five problem **kinds**, each a dataclass implementing a shared `Problem` protocol (`key`, `kind`, `op`, `display`, `prompt_text`, `answer_label`, `problem_html`, `answer_html`):
+  - **int** (`problems.MathProblem`): L1-3 within 10, L5-6 within 20, L8-9 within 100, L10-11 multiplication, L12 division, L14 mixed, L25 grade-2 division (÷1, n÷n, halving, then ÷3-÷5 with answers to 5; same keys as L12 so the two never duplicate)
+  - **missing** (`problems.MissingProblem`): L4 missing addend (`3 + ? = 7`), L13 missing factor (`? × 4 = 12`)
+  - **compare** (`problems.CompareProblem`): L7 `45 ? 54` → `<`/`>`/`=`
+  - **fraction** (`fraction_problems.FractionProblem`): L15-16 add/sub like-denominators (small/big), L17-18 simplify (small/big), L19-20 multiply (small/big), L21 add/sub unlike-denominators (advanced)
+  - **time/shape/money** (`visual_problems.VisualProblem`): L22 clocks, L23 2D shapes, L24 coins
+- **Fraction policy: "keep the denominator"** — like-denominator add/sub answers are NOT auto-reduced (`1/4 + 1/4 = 2/4`), so add/sub levels come *before* the simplify levels; multiply and unlike-denominator answers ARE reduced (`simplify_answer` flag controls this)
+- `generate_problems(level)` dispatches on `level_def["kind"]` (default `"int"`); fraction/visual modules are imported lazily. Level schema is `kind`-specific — see the `LEVELS` comment in `config.py` (int: `ops`+`a_range`/`b_range` or `pairs`, optional `max_result`/`count`/`keep_order` (skip difficulty sorting); any kind: optional `keep` (fixed random subset of the level's cards; lower it to shrink a level, never lower `count`, which swaps in unseen cards); missing: `ops`+ranges; compare: `deltas`/`step`; fraction: `frac_op`/`denom_range`/`like`/`simplify_answer`; visual: `granularity_minutes`/`shapes`/`max_cents`)
+- **Renumbering levels is safe**: cache is keyed by `(problem_key, age)` and GUIDs by `problem_key`, both independent of level number — renumbering does not invalidate cached hints or change Anki card identity. Same problem may recur across overlapping levels (e.g. L3 ⊃ L1+L2); a key always identifies one problem.
+- **Fraction cache keys are `"f:"`-prefixed** (e.g. `f:1/4+2/4`, `f:simp:3/6`) so they never collide with integer keys like `6/2`
 - Cache keyed by `(problem_key, age)` composite — different ages get different hint styles
-- Cards have 4 fields: Problem (colored by operation), Answer, Hint (emoji visual), FunFact
-- Kid-friendly CSS: Comic Sans, gradient background, large fonts, operation-specific colors (+green, -red, ×blue, ÷orange)
-- Hint prompt is age-tunable (5-10): silly/animals for young, puns/tricks for older
-- Batch API calls: 20 problems per request for efficiency
-- Card front has collapsible hint (`<details>` tag)
+- Cards have 4 fields: Problem, Answer, Hint, FunFact. **Visual cards need no extra field** — the `<img src="key.png">` lives in the Problem field HTML; `deck_builder` renders each problem's `svg` to PNG via `russian_abc.svg_renderer.render_svgs_batch` and embeds it as `genanki` media. Fractions render as stacked HTML (`.frac`/`.num`/`.den` CSS)
+- **Front = bare problem; hint lives on the BACK only** (protects retrieval practice — a front hint invites peeking before the child attempts recall). The back shows Answer + Hint + FunFact.
+- **Type-in answer**: `config.py` defines two template variants on ONE note type — standard and a `{{type:Answer}}` type-in front. `get_math_model(deck_name, type_in)` only swaps the template HTML; **model id, field list, and template name are identical either way, so flipping it and re-importing preserves Anki scheduling/progress**. `build_apkg(type_in=None)` auto-enables it only when every answer is plain text (int/missing decks); fraction/visual/compare answers carry HTML so it stays off. CLI: `--type-in/--no-type-in` (default auto). Note: type-in boxes only render in real review, NOT the desktop Preview dialog.
+- **Progress-safe edits**: card identity is `genanki.guid_for(problem.key, deck_name)` + model id from `deck_name`. Changing field CONTENT (colors), template HTML (hint placement, type-in), and CSS are all non-structural — Anki updates notes in place by GUID and preserves scheduling ("changes to front/back template do not prevent updates"). **Never add/remove/rename/reorder fields or card templates** on an existing deck — that triggers "note type has changed" and skips updates.
+- **Per-kind hint prompts**: `generator.py` groups uncached problems by family (int/missing/compare → `hint_prompt.txt`; fraction → `fraction_hint_prompt.txt`; time/shape/money → `visual_hint_prompt.txt`) and batches each with its template. Visual prompts describe the image verbally since Claude can't see the SVG. To add a generator, keep the `if isinstance(results, dict): results = [results]` fallback after `_extract_json`.
+- Kid-friendly CSS: Comic Sans, gradient background, operation-specific colors from the **Okabe-Ito colour-blind-safe palette** (+ bluish-green, − vermillion, × blue, ÷ reddish-purple, compare teal, simplify purple). The +/− pair no longer uses the red/green that red-green CVD can't distinguish; the operation symbol is always shown too, so colour is never the sole cue.
+- **Fun facts are germane, not trivia**: the hint prompts steer `fun_fact` to reinforce the *specific* fact (a pattern/strategy, commutativity/fact-family, or a real-world anchor for that exact answer) rather than unrelated number trivia (avoids the "seductive details" effect that hurts learning).
+- Batch API calls: 20 problems per request
 
 ### Math Anki Commands
 
 ```bash
 # Run via: python -m math_anki <command>
-levels                                          # Show level descriptions + card counts
-preview --level L [--count N] [--age AGE]       # Preview sample cards
-generate --level L [--age AGE] [-y]             # Generate hints via Claude API
-build-deck --level L... [--age AGE] [-o FILE]   # Assemble APKG from cached hints
-cache-status [--level L] [--age AGE]            # Show cache coverage
-set-key / clear-key                             # API key management
+levels                                              # Show all levels: name, grade, kind, card count
+preview --level L [--count N] [--age AGE]           # Preview sample cards (any kind)
+generate --level L... [--age AGE] [--refresh] [-y]  # Generate hints via Claude API
+  # [--refresh/--force]        regenerate even cached hints, overwriting them (e.g. for improved prompts)
+build-deck --level L... [--age AGE] [--image-dir D] [-o FILE]  # Assemble APKG (renders visual PNGs)
+  # [--type-in/--no-type-in]   type-the-answer box (default: auto — on for number-only decks)
+  # [--difficulty easy|medium|hard]  repeatable; keep only cards of that cached difficulty (booster)
+  # [--interleave]           mix levels through the deck (each keeps its easy->hard order) instead of
+  #                          level-by-level blocks; card order = Anki new-card position (genanki `due`)
+  # [--refresh/--force]        regenerate ALL hints before building (overwrites cache), even if cached
+cache-status [--level L] [--age AGE]                # Show cache coverage
+set-key / clear-key                                 # API key management
 ```
 
 ### Typical Math Workflow
 
 ```powershell
-# Generate hints for levels 1-4, age 7
-python -m math_anki generate -l 1 -l 2 -l 3 -l 4 --age 7 -y
+# Grade-1 starter deck (also in math.bat)
+python -m math_anki build-deck -l 1 -l 2 -l 3 -l 4 -l 5 -l 6 --age 7 --generate-missing -y -o math.apkg
 
-# Build combined deck
-python -m math_anki build-deck -l 1 -l 2 -l 3 -l 4 --age 7 --deck-name "Math for Alex" -o math_alex.apkg
+# Fractions deck for a 3rd-grader (add/sub + simplify + multiply)
+python -m math_anki build-deck -l 15 -l 16 -l 17 -l 18 -l 19 -l 20 --age 8 --generate-missing -y -o fractions.apkg
 
-# Or generate + build in one step
-python -m math_anki build-deck -l 1 -l 2 --age 6 --generate-missing -y -o math.apkg
+# Visual deck (clocks, shapes, money) — needs Playwright Chromium for SVG→PNG
+python -m playwright install chromium   # one-time, if not already installed
+python -m math_anki build-deck -l 22 -l 23 -l 24 --age 7 --generate-missing -y -o visual.apkg
+
+# Refresh existing hints in place (e.g. after improving a prompt) — overwrites the
+# cache, then re-import keeps the kids' progress (same keys + deck name).
+# NOTE: levels were renumbered when fractions were added — the kids' "Grade 1"
+# deck (built pre-fractions) maps to current levels 1,2,3,4,5,6,10,12 (10=basic
+# multiplication, 12=division). Use that set + the EXACT original deck name.
+python -m math_anki build-deck -l 1 -l 2 -l 3 -l 4 -l 5 -l 6 -l 10 -l 12 --age 7 --refresh -y \
+  --deck-name "Kids Math (Grade 1)" -o kids_math_updated.apkg
+# (or refresh the cache only, without building: `generate -l 5 -l 10 --age 7 --refresh -y`)
+
+# "Hard facts" booster — only the hardest cards (e.g. 7×8, 6×8), as a SEPARATE deck.
+# Use its own --deck-name so it never touches the main deck's card identity/progress.
+python -m math_anki build-deck -l 10 -l 11 -l 12 --age 8 --difficulty hard \
+  --deck-name "Math Hard Facts" --generate-missing -y -o hard_facts.apkg
+```
+
+> **Imports never reorder cards Anki already has** (verified with Anki 26.8.1: 0 of 227 existing new
+> cards moved). To put unstudied cards in a new order, `anki_reorder_kids_math.py` is pasted into Anki's
+> debug console after importing; it sets `due` only on cards with `type == 0 and reps == 0`. It was
+> generated from a copy of the live collection, so regenerate it when levels are added. Beware: in Anki
+> 26.8 the search `did:<id> is:new` ignores `is:new` and returns studied cards; search `"deck:NAME"`.
+> Rehearse on a copy first: Anki's own library loads from `%LOCALAPPDATA%\Programs\Anki\app_packages`
+> under a Python 3.13 (Anaconda's), e.g. `Collection(copy).import_anki_package(...)`.
+
+> **Re-importing the kids' deck is progress-safe.** As long as `--deck-name` stays
+> `"Kids Math (Grade 1)"` (see `math.bat`) and levels keep the same problem keys,
+> re-running `build-deck` updates existing cards in place by GUID — colors, the
+> new front layout, and the type-in box apply without resetting any review history.
+
+### Testing
+
+```bash
+pip install -e ".[dev]"      # installs pytest
+pytest tests/ -q             # deterministic problem-generation tests (no API)
 ```
 
 ---

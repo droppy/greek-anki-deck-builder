@@ -9,7 +9,13 @@ import keyring
 from anthropic import Anthropic
 
 from .cache import MathCardCache
-from .config import DEFAULT_MODEL, HINT_PROMPT_PATH, ORDER_PROMPT_PATH
+from .config import (
+    DEFAULT_MODEL,
+    FRACTION_HINT_PROMPT_PATH,
+    HINT_PROMPT_PATH,
+    ORDER_PROMPT_PATH,
+    VISUAL_HINT_PROMPT_PATH,
+)
 from .problems import MathProblem
 
 KEYRING_SERVICE = "greek-anki"
@@ -78,9 +84,27 @@ def _load_template(path) -> str:
     return path.read_text(encoding="utf-8")
 
 
+# Which prompt template each problem kind uses. int/missing/compare share the
+# arithmetic template; fractions and visual cards get their own.
+_FAMILY_TEMPLATE = {
+    "arithmetic": HINT_PROMPT_PATH,
+    "fraction": FRACTION_HINT_PROMPT_PATH,
+    "visual": VISUAL_HINT_PROMPT_PATH,
+}
+
+
+def _prompt_family(kind: str) -> str:
+    if kind == "fraction":
+        return "fraction"
+    if kind in ("time", "shape", "money"):
+        return "visual"
+    return "arithmetic"  # int, missing, compare
+
+
 def generate_hints_batch(
-    problems: List[MathProblem],
+    problems: List,
     age: int,
+    template_path=HINT_PROMPT_PATH,
     model: str = DEFAULT_MODEL,
     api_key: Optional[str] = None,
     with_images: bool = False,
@@ -98,12 +122,12 @@ def generate_hints_batch(
         )
 
     client = Anthropic(api_key=resolved_key)
-    template = _load_template(HINT_PROMPT_PATH)
+    template = _load_template(template_path)
 
-    # Format problems as JSON list
-    # For mirror problems, send the primary form (first line) to Claude
+    # Format problems as JSON list. prompt_text is the plain-text form Claude
+    # echoes back so we can match results to problems (primary form for mirrors).
     problems_json = json.dumps(
-        [{"problem": p.display_no_question.split("\n")[0], "answer": p.answer} for p in problems],
+        [{"problem": p.prompt_text, "answer": p.answer_label} for p in problems],
         ensure_ascii=False,
     )
 
@@ -138,70 +162,94 @@ def generate_hints_batch(
 
 
 def generate_hints(
-    problems: List[MathProblem],
+    problems: List,
     age: int,
     cache: MathCardCache,
     model: str = DEFAULT_MODEL,
     api_key: Optional[str] = None,
     with_images: bool = False,
     delay: float = 1.0,
+    force: bool = False,
     progress_callback=None,
 ) -> Dict[str, dict]:
     """Generate hints for problems, using cache and batching API calls.
 
-    Returns dict of {problem_key: hint_data} for all problems.
-    """
-    # Check cache first
-    all_keys = [p.key for p in problems]
-    cached = cache.get_batch(all_keys, age)
+    Uncached problems are grouped by prompt family (arithmetic / fraction /
+    visual) so each batch uses the right template. Returns a dict of
+    {problem_key: hint_data} for all (cached + newly generated) problems.
 
-    uncached = [p for p in problems if p.key not in cached]
+    When ``force`` is True the cache is ignored for deciding what to generate:
+    every problem is regenerated via the API and the result upserted (the cache
+    store overwrites the old row), so existing hints/fun-facts are refreshed.
+    """
+    all_keys = [p.key for p in problems]
+
+    # Decide what needs an API call. With force, regenerate everything.
+    if force:
+        cached: Dict[str, dict] = {}
+        uncached = list(problems)
+    else:
+        cached = cache.get_batch(all_keys, age)
+        uncached = [p for p in problems if p.key not in cached]
 
     if progress_callback:
-        progress_callback(
-            f"[dim]{len(cached)} cached, {len(uncached)} to generate[/dim]"
-        )
-
-    # Batch uncached problems
-    for i in range(0, len(uncached), BATCH_SIZE):
-        batch = uncached[i : i + BATCH_SIZE]
-
-        if progress_callback:
+        if force:
             progress_callback(
-                f"Generating hints for batch {i // BATCH_SIZE + 1}"
-                f"/{(len(uncached) + BATCH_SIZE - 1) // BATCH_SIZE}..."
+                f"[dim]force refresh: regenerating all {len(uncached)}[/dim]"
+            )
+        else:
+            progress_callback(
+                f"[dim]{len(cached)} cached, {len(uncached)} to generate[/dim]"
             )
 
-        results = generate_hints_batch(
-            batch, age, model=model, api_key=api_key, with_images=with_images
-        )
+    # Group uncached by prompt family so each uses the matching template.
+    families: Dict[str, list] = {}
+    for p in uncached:
+        families.setdefault(_prompt_family(p.kind), []).append(p)
 
-        # Match results back to problems by primary display string (first line)
-        display_to_problem = {p.display_no_question.split("\n")[0]: p for p in batch}
-        for item in results:
-            problem_str = item.get("problem", "")
-            prob = display_to_problem.get(problem_str)
-            if prob is None:
-                continue
+    for family, fam_problems in families.items():
+        template_path = _FAMILY_TEMPLATE[family]
+        n_batches = (len(fam_problems) + BATCH_SIZE - 1) // BATCH_SIZE
 
-            hint = item.get("hint", "")
-            fun_fact = item.get("fun_fact")
-            difficulty = item.get("difficulty")
-            image_desc = item.get("image_desc")
+        for i in range(0, len(fam_problems), BATCH_SIZE):
+            batch = fam_problems[i : i + BATCH_SIZE]
 
-            cache.store(
-                prob.key, age, hint, fun_fact, difficulty, model, image_desc
+            if progress_callback:
+                progress_callback(
+                    f"Generating {family} hints, batch "
+                    f"{i // BATCH_SIZE + 1}/{n_batches}..."
+                )
+
+            results = generate_hints_batch(
+                batch, age, template_path=template_path,
+                model=model, api_key=api_key, with_images=with_images,
             )
-            cached[prob.key] = {
-                "hint": hint,
-                "fun_fact": fun_fact,
-                "difficulty": difficulty,
-                "image_desc": image_desc,
-            }
 
-        # Rate limiting between batches
-        if i + BATCH_SIZE < len(uncached):
-            time.sleep(delay)
+            # Match results back to problems by the plain-text prompt string.
+            prompt_to_problem = {p.prompt_text: p for p in batch}
+            for item in results:
+                prob = prompt_to_problem.get(item.get("problem", ""))
+                if prob is None:
+                    continue
+
+                hint = item.get("hint", "")
+                fun_fact = item.get("fun_fact")
+                difficulty = item.get("difficulty")
+                image_desc = item.get("image_desc")
+
+                cache.store(
+                    prob.key, age, hint, fun_fact, difficulty, model, image_desc
+                )
+                cached[prob.key] = {
+                    "hint": hint,
+                    "fun_fact": fun_fact,
+                    "difficulty": difficulty,
+                    "image_desc": image_desc,
+                }
+
+            # Rate limiting between batches
+            if i + BATCH_SIZE < len(fam_problems):
+                time.sleep(delay)
 
     return cached
 

@@ -20,6 +20,7 @@ dependencies = [
 
 [project.optional-dependencies]
 dalle = ["openai>=1.0"]
+dev = ["pytest>=7.0"]
 
 [project.scripts]
 greek-anki = "greek_anki.cli:cli"

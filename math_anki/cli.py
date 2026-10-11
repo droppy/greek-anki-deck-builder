@@ -18,7 +18,7 @@ from rich.panel import Panel
 from rich.table import Table
 
 from .cache import MathCardCache
-from .config import DEFAULT_CARD_CACHE, DEFAULT_MODEL, LEVELS
+from .config import DEFAULT_CARD_CACHE, DEFAULT_IMAGE_DIR, DEFAULT_MODEL, LEVELS
 from .deck_builder import build_apkg
 from .generator import (
     delete_api_key,
@@ -27,7 +27,7 @@ from .generator import (
     store_api_key,
     suggest_ordering,
 )
-from .problems import MathProblem, generate_problems
+from .problems import MathProblem, generate_problems, interleave_levels
 
 console = Console()
 
@@ -44,18 +44,27 @@ def levels():
     table = Table(title="Math Levels")
     table.add_column("Level", style="bold cyan", justify="center")
     table.add_column("Name", style="bold")
+    table.add_column("Grade", justify="center", style="yellow")
+    table.add_column("Kind", style="magenta")
     table.add_column("Description")
     table.add_column("Cards", justify="right", style="green")
 
     for num, info in sorted(LEVELS.items()):
         count = len(generate_problems(num))
-        table.add_row(str(num), info["name"], info["description"], str(count))
+        table.add_row(
+            str(num),
+            info["name"],
+            info.get("grade", ""),
+            info.get("kind", "int"),
+            info["description"],
+            str(count),
+        )
 
     console.print(table)
 
 
 @cli.command()
-@click.option("--level", "-l", type=int, required=True, help="Level number (1-8)")
+@click.option("--level", "-l", type=int, required=True, help="Level number (see `levels`)")
 @click.option("--count", "-n", type=int, default=5, help="Number of cards to preview")
 @click.option("--age", type=int, default=7, help="Target kid age (5-10)")
 @click.option("--cache-db", type=click.Path(), default=DEFAULT_CARD_CACHE, help="Cache DB path")
@@ -78,7 +87,7 @@ def preview(level, count, age, cache_db):
 
         panel_content = (
             f"[bold]{p.display}[/bold]\n"
-            f"Answer: [bold green]{p.answer}[/bold green]\n"
+            f"Answer: [bold green]{p.answer_label}[/bold green]\n"
             f"Hint: {hint}"
         )
         if fun_fact:
@@ -94,9 +103,13 @@ def preview(level, count, age, cache_db):
 @click.option("--cache-db", type=click.Path(), default=DEFAULT_CARD_CACHE, help="Cache DB path")
 @click.option("--with-images", is_flag=True, help="Also generate image descriptions")
 @click.option("--reorder", is_flag=True, help="Ask Claude to suggest pedagogical ordering")
+@click.option(
+    "--refresh", "--force", "refresh", is_flag=True,
+    help="Regenerate even already-cached hints, overwriting them (e.g. to pick up improved prompts)",
+)
 @click.option("-y", "--yes", is_flag=True, help="Skip confirmation")
 @click.option("--delay", type=float, default=1.0, help="Delay between API batches (seconds)")
-def generate_cmd(level, age, model, cache_db, with_images, reorder, yes, delay):
+def generate_cmd(level, age, model, cache_db, with_images, reorder, refresh, yes, delay):
     """Generate hints for all problems at given level(s)."""
     all_problems = []
     for lv in level:
@@ -107,10 +120,16 @@ def generate_cmd(level, age, model, cache_db, with_images, reorder, yes, delay):
         console.print("[red]No problems to generate.[/red]")
         return
 
+    verb = "Regenerating (overwriting cached)" if refresh else "Generating hints for"
     console.print(
-        f"[bold]Generating hints for {len(all_problems)} problems "
+        f"[bold]{verb} {len(all_problems)} problems "
         f"(level {''.join(str(l) for l in level)}, age {age})[/bold]"
     )
+    if refresh:
+        console.print(
+            "[yellow]--refresh: every selected problem will be re-sent to the API "
+            "and its cached hint overwritten.[/yellow]"
+        )
 
     if not yes:
         if not click.confirm("Proceed?"):
@@ -127,6 +146,7 @@ def generate_cmd(level, age, model, cache_db, with_images, reorder, yes, delay):
             model=model,
             with_images=with_images,
             delay=delay,
+            force=refresh,
             progress_callback=progress,
         )
 
@@ -161,16 +181,37 @@ def generate_cmd(level, age, model, cache_db, with_images, reorder, yes, delay):
 @click.option("--deck-name", default=None, help="Custom deck name")
 @click.option("-o", "--output", type=click.Path(), default=None, help="Output APKG path")
 @click.option("--cache-db", type=click.Path(), default=DEFAULT_CARD_CACHE, help="Cache DB path")
+@click.option("--image-dir", type=click.Path(), default=DEFAULT_IMAGE_DIR, help="Dir for rendered visual-card PNGs")
 @click.option("--generate-missing", is_flag=True, help="Generate hints for uncached problems")
+@click.option(
+    "--refresh", "--force", "refresh", is_flag=True,
+    help="Regenerate ALL hints (overwriting cache) before building, even if already cached",
+)
 @click.option("--model", "-m", default=DEFAULT_MODEL, help="Claude model (if generating)")
 @click.option("--with-images", is_flag=True, help="Include image descriptions")
+@click.option(
+    "--type-in/--no-type-in", "type_in", default=None,
+    help="Show a type-the-answer box (default: auto — on for number-only decks)",
+)
+@click.option(
+    "--difficulty", "difficulty", multiple=True,
+    type=click.Choice(["easy", "medium", "hard"]),
+    help="Only include cards whose cached difficulty matches (repeatable). "
+         "Use with a separate --deck-name to build a 'hard facts' booster.",
+)
+@click.option(
+    "--interleave", is_flag=True,
+    help="Mix levels through the deck (each keeps its easy-to-hard order) "
+         "instead of one level after another",
+)
 @click.option("-y", "--yes", is_flag=True, help="Skip confirmation")
-def build_deck_cmd(level, age, deck_name, output, cache_db, generate_missing, model, with_images, yes):
+def build_deck_cmd(level, age, deck_name, output, cache_db, image_dir, generate_missing, refresh, model, with_images, type_in, difficulty, interleave, yes):
     """Build an APKG deck from cached hints."""
-    all_problems = []
-    for lv in sorted(set(level)):
-        problems = generate_problems(lv)
-        all_problems.extend(problems)
+    per_level = [generate_problems(lv) for lv in sorted(set(level))]
+    if interleave:
+        all_problems = interleave_levels(per_level)
+    else:
+        all_problems = [p for problems in per_level for p in problems]
 
     if not all_problems:
         console.print("[red]No problems for selected levels.[/red]")
@@ -192,32 +233,66 @@ def build_deck_cmd(level, age, deck_name, output, cache_db, generate_missing, mo
         cached = cache.get_batch(all_keys, age)
         uncached_count = len(all_keys) - len(cached)
 
-        if uncached_count > 0:
-            if generate_missing:
-                uncached_problems = [p for p in all_problems if p.key not in cached]
-                console.print(
-                    f"  [yellow]{uncached_count} problems not in cache — generating...[/yellow]"
-                )
-                if not yes:
-                    if not click.confirm("Generate missing hints?"):
-                        return
+        def progress(msg):
+            console.print(f"    {msg}")
 
-                def progress(msg):
-                    console.print(f"    {msg}")
+        if refresh:
+            console.print(
+                f"  [yellow]--refresh: regenerating all {len(all_problems)} hints "
+                f"(overwriting cache)...[/yellow]"
+            )
+            if not yes:
+                if not click.confirm("Regenerate all hints?"):
+                    return
+            cached = generate_hints(
+                all_problems,
+                age=age,
+                cache=cache,
+                model=model,
+                with_images=with_images,
+                force=True,
+                progress_callback=progress,
+            )
+        elif uncached_count > 0 and generate_missing:
+            console.print(
+                f"  [yellow]{uncached_count} problems not in cache — generating...[/yellow]"
+            )
+            if not yes:
+                if not click.confirm("Generate missing hints?"):
+                    return
+            cached = generate_hints(
+                all_problems,
+                age=age,
+                cache=cache,
+                model=model,
+                with_images=with_images,
+                progress_callback=progress,
+            )
+        elif uncached_count > 0:
+            console.print(
+                f"  [yellow]Warning: {uncached_count} problems have no cached hints. "
+                f"Use --generate-missing to generate them.[/yellow]"
+            )
 
-                cached = generate_hints(
-                    all_problems,
-                    age=age,
-                    cache=cache,
-                    model=model,
-                    with_images=with_images,
-                    progress_callback=progress,
-                )
-            else:
+        # Optional difficulty filter (e.g. a "hard facts" booster). Difficulty
+        # is a per-card rating stored alongside the hint, so this needs hints.
+        if difficulty:
+            wanted = set(difficulty)
+            before = len(all_problems)
+            all_problems = [
+                p for p in all_problems
+                if (cached.get(p.key) or {}).get("difficulty") in wanted
+            ]
+            console.print(
+                f"  [cyan]Difficulty filter {sorted(wanted)}: "
+                f"{len(all_problems)}/{before} cards[/cyan]"
+            )
+            if not all_problems:
                 console.print(
-                    f"  [yellow]Warning: {uncached_count} problems have no cached hints. "
-                    f"Use --generate-missing to generate them.[/yellow]"
+                    "[red]No cards match the difficulty filter. "
+                    "Generate hints first (difficulty is set during generation).[/red]"
                 )
+                return
 
         # Assign global positions across levels
         for i, p in enumerate(all_problems):
@@ -229,12 +304,18 @@ def build_deck_cmd(level, age, deck_name, output, cache_db, generate_missing, mo
             f"built::{datetime.now().strftime('%Y-%m-%d')}",
         ]
 
+        def build_progress(msg):
+            console.print(f"  {msg}")
+
         result_path = build_apkg(
             all_problems,
             cached,
             deck_name=deck_name,
             output_path=output,
             tags=tags,
+            image_dir=image_dir,
+            type_in=type_in,
+            progress_callback=build_progress,
         )
 
         console.print(

@@ -1,0 +1,44 @@
+You are creating fun, memorable hints for a {age}-year-old child for picture-based
+math cards. Each card shows an IMAGE (a clock, a 2D shape, or a pile of coins) and
+asks a question. You cannot see the image, but each problem gives you a short
+description and the correct answer — write the hint from those.
+
+For each problem below, provide:
+1. A short hint that teaches HOW to read the picture and get the answer
+2. A short, encouraging fun fact
+
+Target age: {age} years old.
+- For ages 5-7: very simple words, one clear step, playful emoji.
+- For ages 8-9: can give the rule (e.g. "the big hand on 9 = 45 minutes").
+- For ages 10+: can add a quick trick or shortcut.
+
+Return ONLY a JSON array with one object per problem:
+[
+  {{
+    "problem": "a clock showing 3:45",
+    "hint": "🕒 Short hand near 4, long hand on the 9. Long hand on 9 means 45 minutes → 3:45!",
+    "fun_fact": "45 past is also called 'quarter to 4' — 15 minutes until the next hour! ⏰",
+    "difficulty": "medium"
+  }}
+]
+
+Rules:
+- The "problem" field MUST exactly match the description string provided. Echo it verbatim.
+- Match the hint to the picture type:
+  - Clock ("a clock showing H:MM"): explain the SHORT hand = hour, LONG hand = minutes;
+    each number the long hand points to is 5 minutes (12→0, 3→15, 6→30, 9→45). For o'clock
+    say "long hand straight up on 12". Mention 'half past' for :30 and 'quarter' for :15/:45.
+  - Shape, "name it" ("a NAME shape"): give a memory clue tying the name to the look
+    (e.g. "OCTagon — like an OCTopus has 8 — 8 sides"; "hexagon = 6, like a honeycomb 🐝").
+  - Shape, "count its sides" ("a NAME (count its sides)"): tell them to count each straight
+    edge once, going around. Give the number naturally.
+  - Money ("N quarters, M dimes, ..."): add the coin values (quarter=25¢, dime=10¢,
+    nickel=5¢, penny=1¢). Show the running total briefly. Tip: count the big coins first.
+- Keep each hint under 140 characters and each fun fact under 120 characters.
+- "difficulty" must be one of: "easy", "medium", "hard"
+  - easy: o'clock/half-past, triangle/square, totals under 25¢
+  - medium: quarter times, pentagon/hexagon, totals 25-60¢
+  - hard: 5-minute times, heptagon/octagon, totals over 60¢ or many coins
+{with_images}
+Problems:
+{problems}

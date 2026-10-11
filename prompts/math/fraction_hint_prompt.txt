@@ -1,0 +1,41 @@
+You are creating fun, memorable hints for a {age}-year-old child learning FRACTIONS.
+
+For each fraction problem below, provide:
+1. A visual hint that uses a real-world "whole split into equal parts" model (pizza slices, a chocolate bar, a pie, a glass of juice) plus emoji
+2. A short, encouraging fun fact or mnemonic
+
+Target age: {age} years old.
+- For ages 6-7: Use one clear picture (pizza/chocolate bar). Very simple words. The bottom number = how many equal pieces the whole is cut into; the top number = how many we have.
+- For ages 8-9: Can name numerator/denominator. Can show the rule briefly. Light puns.
+- For ages 10+: Can mention equivalent fractions, common factors, and "of means multiply".
+
+Return ONLY a JSON array with one object per problem:
+[
+  {{
+    "problem": "1/4 + 2/4",
+    "hint": "🍫 A bar cut into 4. You have 1 piece, then 2 more → 3 pieces of 4 = 3/4. Bottoms stay 4!",
+    "fun_fact": "Add fractions with the SAME bottom by only adding the tops! 🔝",
+    "difficulty": "easy"
+  }}
+]
+
+Rules:
+- The "problem" field MUST exactly match the problem string provided (e.g. "1/4 + 2/4", "simplify 3/6", "1/2 * 1/3"). Echo it verbatim, including the slash and spaces.
+- Match the hint to the operation:
+  - Addition (a/b + c/b, same bottom): show pieces of ONE whole joining. Stress "the bottom number does NOT change — only add the tops". (e.g. "🍕 1 slice + 2 slices of an 8-slice pizza = 3 slices = 3/8")
+  - Subtraction (a/b − c/b, same bottom): show pieces being eaten/taken away from one whole. "Keep the bottom, subtract the tops."
+  - Unlike denominators (a/b + c/d, different bottoms): explain we must cut both into the SAME size pieces first (find a common bottom), THEN add the tops. Keep it gentle.
+  - "simplify N/D": show grouping the pieces — divide BOTH the top and bottom by the same number to get the smaller, equal fraction. (e.g. "simplify 3/6": "🍪 3 of 6 cookies is the same as 1 of 2 — half! Divide top & bottom by 3 → 1/2")
+  - Multiplication (a/b * c/d): use "OF" language — "half OF a third". Multiply tops together and bottoms together, then make it as small as possible. (e.g. "1/2 * 1/3": "Half of one-third of a pie 🥧 = one-sixth = 1/6. Multiply tops (1×1) and bottoms (2×3).")
+  - Fraction × whole number (a/b * w): "w copies of the fraction" (e.g. "1/4 * 3": "Three quarter-pizzas 🍕🍕🍕 = 3/4").
+- When an answer like 2/2 or 4/4 appears, point out it equals ONE whole. When 3/2 appears, mention it's "one and a half" (more than a whole).
+- The fun fact should reinforce THIS problem's rule or a real-life use of THIS exact fraction — not unrelated trivia. Lead with the rule ("same bottom? just add the tops", "of means multiply", "divide top & bottom by the same number"); a real-life anchor is good when it fits this fraction (½ cup in a recipe, sharing a pizza, a quarter hour = 15 min 🕒).
+- Keep each hint under 140 characters and each fun fact under 120 characters.
+- Use a VARIETY of "whole" models across problems — don't reuse the same picture for consecutive problems.
+- "difficulty" must be one of: "easy", "medium", "hard"
+  - easy: denominators ≤ 4, or simplify by 2
+  - medium: denominators 5-8, multiply of unit fractions
+  - hard: denominators ≥ 9, unlike denominators, results that are improper or need extra simplifying
+{with_images}
+Problems:
+{problems}

@@ -1,13 +1,51 @@
 """Deterministic math problem generator."""
+import html
+import random
 from dataclasses import dataclass
-from typing import List
+from typing import List, Protocol
 
 from .config import LEVELS, OP_COLORS, OP_SYMBOLS
 
 
+class Problem(Protocol):
+    """Shared interface consumed by the cache, generator, and deck_builder.
+
+    Every concrete problem dataclass (MathProblem, MissingProblem,
+    CompareProblem, FractionProblem, VisualProblem) implements this so the
+    rest of the pipeline can stay polymorphic. Optional members (``svg``,
+    ``image_key``, ``frac_op``, ``has_mirror``) are read with getattr.
+
+    - key:          unique, stable cache/GUID key
+    - kind:         "int" | "missing" | "compare" | "fraction" | "time" | "shape" | "money"
+    - op:           drives the inline color and the op:: tag
+    - display:      terminal/preview text, e.g. "1/4 + 2/4 = ?"
+    - prompt_text:  plain text sent to Claude AND used to match the result back
+    - answer_label: plain-text answer sent to Claude / shown in preview
+    - problem_html: deck front (Problem field)
+    - answer_html:  deck back (Answer field)
+    """
+
+    key: str
+    kind: str
+    op: str
+    level: int
+    position: int
+
+    @property
+    def display(self) -> str: ...
+    @property
+    def prompt_text(self) -> str: ...
+    @property
+    def answer_label(self) -> str: ...
+    @property
+    def problem_html(self) -> str: ...
+    @property
+    def answer_html(self) -> str: ...
+
+
 @dataclass
 class MathProblem:
-    """A single math problem."""
+    """A single integer arithmetic problem (add, subtract, multiply, divide)."""
 
     a: int
     b: int
@@ -18,9 +56,28 @@ class MathProblem:
     has_mirror: bool = False  # True when a!=b for commutative ops (+, *)
 
     @property
+    def kind(self) -> str:
+        return "int"
+
+    @property
     def key(self) -> str:
         """Canonical cache key, e.g., '7+5'."""
         return f"{self.a}{self.op}{self.b}"
+
+    @property
+    def prompt_text(self) -> str:
+        """Plain-text problem sent to Claude and used to match results back."""
+        return self.display_no_question.split("\n")[0]
+
+    @property
+    def answer_label(self) -> str:
+        """Plain-text answer sent to Claude / shown in preview."""
+        return str(self.answer)
+
+    @property
+    def answer_html(self) -> str:
+        """Answer rendered for the deck back (plain integer)."""
+        return str(self.answer)
 
     @property
     def display(self) -> str:
@@ -56,6 +113,115 @@ class MathProblem:
                 f'<span style="color:{color}">{line2}</span>'
             )
         return f'<span style="color:{color}">{line1}</span>'
+
+
+@dataclass
+class MissingProblem:
+    """A missing-operand problem, e.g. '3 + ? = 7' or '? × 4 = 12'.
+
+    ``a`` is the visible operand, ``result`` the visible total, ``answer`` the
+    hidden operand. ``slot`` selects which side the blank is on ("right" =>
+    "a op ? = result", "left" => "? op a = result"); for the commutative ops
+    we support (+, ×) the answer is the same either way, so slot only changes
+    presentation.
+    """
+
+    a: int
+    result: int
+    op: str          # "+" or "*"
+    answer: int
+    slot: str        # "right" | "left"
+    level: int
+    position: int = 0
+
+    @property
+    def kind(self) -> str:
+        return "missing"
+
+    @property
+    def key(self) -> str:
+        if self.slot == "left":
+            return f"?{self.op}{self.a}={self.result}"
+        return f"{self.a}{self.op}?={self.result}"
+
+    @property
+    def display(self) -> str:
+        sym = OP_SYMBOLS.get(self.op, self.op)
+        if self.slot == "left":
+            return f"? {sym} {self.a} = {self.result}"
+        return f"{self.a} {sym} ? = {self.result}"
+
+    @property
+    def prompt_text(self) -> str:
+        return self.display
+
+    @property
+    def answer_label(self) -> str:
+        return str(self.answer)
+
+    @property
+    def answer_html(self) -> str:
+        return str(self.answer)
+
+    @property
+    def problem_html(self) -> str:
+        color = OP_COLORS.get(self.op, "#2c3e50")
+        return f'<span style="color:{color}">{html.escape(self.display)}</span>'
+
+
+@dataclass
+class CompareProblem:
+    """A comparison problem, e.g. '45 ? 54' whose answer is '<', '>' or '='."""
+
+    a: int
+    b: int
+    level: int
+    position: int = 0
+
+    @property
+    def kind(self) -> str:
+        return "compare"
+
+    @property
+    def op(self) -> str:
+        return "cmp"
+
+    @property
+    def answer(self) -> str:
+        if self.a < self.b:
+            return "<"
+        if self.a > self.b:
+            return ">"
+        return "="
+
+    @property
+    def key(self) -> str:
+        return f"{self.a}?{self.b}"
+
+    @property
+    def display(self) -> str:
+        return f"{self.a} ? {self.b}"
+
+    @property
+    def prompt_text(self) -> str:
+        return f"{self.a} ? {self.b}"
+
+    @property
+    def answer_label(self) -> str:
+        return self.answer
+
+    @property
+    def answer_html(self) -> str:
+        color = OP_COLORS.get("cmp", "#16a085")
+        return (
+            f'<span style="color:{color};font-size:1.2em">'
+            f"{html.escape(self.answer)}</span>"
+        )
+
+    @property
+    def problem_html(self) -> str:
+        color = OP_COLORS.get("cmp", "#16a085")
+        return f'<span style="color:{color}">{self.a} ? {self.b}</span>'
 
 
 def _generate_addition(a_range: tuple, b_range: tuple) -> List[MathProblem]:
@@ -165,16 +331,35 @@ def _problems_from_pairs(pairs, op: str) -> List[MathProblem]:
     return problems
 
 
-def generate_problems(level: int) -> List[MathProblem]:
-    """Generate all problems for a given level.
+def _downsample(items: List, count: int) -> List:
+    """Deterministically keep ~count evenly-spaced items (stable across runs)."""
+    if count <= 0 or len(items) <= count:
+        return items
+    step = len(items) / count
+    return [items[int(i * step)] for i in range(count)]
 
-    Returns problems with level and position fields set.
-    Problems are ordered from easiest to hardest within the level.
+
+def _keep_subset(items: List, keep: int) -> List:
+    """Keep a fixed random ``keep``-sized subset of ``items`` (order preserved).
+
+    Seeded, so every build picks the same cards. The shuffle depends only on
+    ``len(items)``, so a smaller ``keep`` is always a subset of a larger one --
+    lowering it never brings in a card Anki hasn't already seen.
     """
-    if level not in LEVELS:
-        raise ValueError(f"Unknown level {level}. Valid levels: {sorted(LEVELS.keys())}")
+    if keep <= 0 or len(items) <= keep:
+        return items
+    idx = list(range(len(items)))
+    random.Random(0).shuffle(idx)
+    return [items[i] for i in sorted(idx[:keep])]
 
-    level_def = LEVELS[level]
+
+def _generate_int_level(level_def: dict) -> List[MathProblem]:
+    """Build and de-dupe the integer problems for an "int" level (unordered).
+
+    Honors optional ``max_result`` (cap on the answer) and ``count``
+    (deterministic downsample, for big two-digit ranges that would otherwise
+    produce thousands of cards).
+    """
     ops = level_def["ops"]
     pairs = level_def.get("pairs")
 
@@ -186,12 +371,9 @@ def generate_problems(level: int) -> List[MathProblem]:
         a_range = level_def["a_range"]
         b_range = level_def["b_range"]
         for op in ops:
-            gen = _GENERATORS[op]
-            problems = gen(a_range, b_range)
-            all_problems.extend(problems)
+            all_problems.extend(_GENERATORS[op](a_range, b_range))
 
-    # Deduplicate by key (e.g., level 3 combines L1+L2 ops, no actual dupes
-    # but level 8 might have overlapping ranges)
+    # Deduplicate by key (e.g. mixed levels combine ops with overlapping ranges)
     seen = set()
     unique = []
     for p in all_problems:
@@ -199,15 +381,69 @@ def generate_problems(level: int) -> List[MathProblem]:
             seen.add(p.key)
             unique.append(p)
 
-    # Smart ordering: progressive difficulty with variety
-    unique = _smart_order(unique)
+    max_result = level_def.get("max_result")
+    if max_result is not None:
+        unique = [p for p in unique if p.answer <= max_result]
 
-    # Assign level and position
-    for i, p in enumerate(unique):
+    return _downsample(unique, level_def.get("count", 0))
+
+
+def generate_problems(level: int) -> List:
+    """Generate all problems for a level, ordered easiest→hardest with variety.
+
+    Dispatches on the level's ``kind`` (default "int"); fraction and visual
+    kinds live in sibling modules and are imported lazily. Returns problems
+    with ``level`` and ``position`` set.
+    """
+    if level not in LEVELS:
+        raise ValueError(f"Unknown level {level}. Valid levels: {sorted(LEVELS.keys())}")
+
+    level_def = LEVELS[level]
+    kind = level_def.get("kind", "int")
+
+    if kind == "int":
+        problems = _generate_int_level(level_def)
+        if not level_def.get("keep_order"):
+            problems = _smart_order(problems)
+    elif kind == "missing":
+        problems = _generate_missing_level(level_def)
+    elif kind == "compare":
+        problems = _generate_compare_level(level_def)
+    elif kind == "fraction":
+        from .fraction_problems import generate_fraction_problems
+        problems = generate_fraction_problems(level_def)
+    elif kind in ("time", "shape", "money"):
+        from .visual_problems import generate_visual_problems
+        problems = generate_visual_problems(level_def)
+    else:
+        raise ValueError(f"Unknown level kind {kind!r} for level {level}")
+
+    # Optional ``keep``: shrink any level to a fixed random subset of its cards
+    problems = _keep_subset(problems, level_def.get("keep", 0))
+
+    # Assign level and position (controls Anki new-card ordering)
+    for i, p in enumerate(problems):
         p.level = level
         p.position = i
 
-    return unique
+    return problems
+
+
+def interleave_levels(levels: List[List]) -> List:
+    """Merge per-level problem lists so every stretch of the deck mixes levels.
+
+    Each level keeps its own easy-to-hard order and is spread evenly over the
+    whole deck (card i of an n-card level lands at (i + 0.5) / n). A day's new
+    cards are then a few sums, a clock, a coin... instead of a 55-card wall of
+    one kind.
+    """
+    placed = [
+        ((i + 0.5) / len(group), li, p)
+        for li, group in enumerate(levels)
+        for i, p in enumerate(group)
+    ]
+    placed.sort(key=lambda t: (t[0], t[1]))
+    return [p for _, _, p in placed]
 
 
 def _difficulty_score(p: MathProblem) -> float:
@@ -311,6 +547,116 @@ def _interleave_tier(tier: List[MathProblem]) -> List[MathProblem]:
         ordered.append(remaining.pop(best_idx))
 
     return ordered
+
+
+def _interleave_by_text(items: List) -> List:
+    """Greedy variety reorder using only protocol fields (safe for any kind).
+
+    Unlike ``_interleave_tier`` this never does numeric math on operands, so it
+    works for MissingProblem / CompareProblem (and anything else).
+    """
+    if len(items) <= 2:
+        return items
+    remaining = list(items)
+    ordered = [remaining.pop(0)]
+    while remaining:
+        prev = ordered[-1]
+        best_idx, best_score = 0, -1
+        for i, c in enumerate(remaining):
+            score = 0
+            if getattr(c, "op", None) != getattr(prev, "op", None):
+                score += 4
+            if c.answer_label != prev.answer_label:
+                score += 2
+            if c.prompt_text[:3] != prev.prompt_text[:3]:
+                score += 1
+            if score > best_score:
+                best_score, best_idx = score, i
+        ordered.append(remaining.pop(best_idx))
+    return ordered
+
+
+def _order_simple(problems: List, score_fn) -> List:
+    """Sort by difficulty then interleave within tiers for variety."""
+    if not problems:
+        return problems
+    scored = sorted(problems, key=score_fn)
+    tier_size = max(8, len(scored) // 15)
+    result = []
+    for i in range(0, len(scored), tier_size):
+        result.extend(_interleave_by_text(scored[i : i + tier_size]))
+    return result
+
+
+def _generate_missing_level(level_def: dict) -> List[MissingProblem]:
+    """Missing-operand problems (number bonds / missing factor).
+
+    For each visible operand ``a`` and second operand ``b`` we emit the blank
+    on both sides ("a op ? = r" and "? op a = r") for variety.
+    """
+    ops = level_def.get("ops", ["+"])
+    a_range = level_def["a_range"]
+    b_range = level_def["b_range"]
+    max_result = level_def.get("max_result")
+
+    problems = []
+    seen = set()
+    for op in ops:
+        for a in range(a_range[0], a_range[1] + 1):
+            for b in range(b_range[0], b_range[1] + 1):
+                if op == "+":
+                    result = a + b
+                elif op == "*":
+                    result = a * b
+                else:
+                    continue
+                if max_result is not None and result > max_result:
+                    continue
+                for slot in ("right", "left"):
+                    p = MissingProblem(
+                        a=a, result=result, op=op, answer=b, slot=slot, level=0
+                    )
+                    if p.key in seen:
+                        continue
+                    seen.add(p.key)
+                    problems.append(p)
+
+    def score(p):
+        op_offset = 0 if p.op == "+" else 40
+        return p.result + op_offset + p.answer * 0.3
+
+    ordered = _order_simple(problems, score)
+    return _downsample(ordered, level_def.get("count", 0))
+
+
+def _generate_compare_level(level_def: dict) -> List[CompareProblem]:
+    """Comparison problems spread across magnitudes and gaps.
+
+    ``deltas`` controls how far apart the two numbers are (0 => equal); ``step``
+    thins the base values so a wide range doesn't explode the card count.
+    """
+    lo, hi = level_def["a_range"]
+    deltas = level_def.get("deltas", [0, 1, 3, 12, 30])
+    step = level_def.get("step", 1)
+
+    problems = []
+    seen = set()
+    for a in range(lo, hi + 1, step):
+        for d in deltas:
+            for b in (a + d, a - d):
+                if b < lo or b > hi:
+                    continue
+                if (a, b) in seen:
+                    continue
+                seen.add((a, b))
+                problems.append(CompareProblem(a=a, b=b, level=0))
+
+    def score(p):
+        # Closer numbers are harder; bigger magnitudes are harder.
+        closeness = max(0, 10 - abs(p.a - p.b))
+        return max(p.a, p.b) + closeness
+    ordered = _order_simple(problems, score)
+    return _downsample(ordered, level_def.get("count", 0))
 
 
 def level_problem_count(level: int) -> int:

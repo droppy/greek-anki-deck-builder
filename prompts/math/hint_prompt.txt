@@ -26,15 +26,12 @@ Rules:
   - Subtraction: a group with some crossed out or taken away (use 🚫 or ❌ over items)
   - Multiplication: arrange in rows/columns or repeated groups (e.g. "3 rows of 🌟🌟🌟🌟")
   - Division: show splitting into equal groups (e.g. "Split 🍪🍪🍪🍪🍪🍪 into 3 boxes")
-- Fun facts should connect the answer to real-world knowledge that makes the number memorable and educational. Rotate across these categories:
-  - 🔬 Science & nature: "Octopuses have 3 hearts!", "A rainbow has 7 colors 🌈", "Water freezes at 0°C ❄️"
-  - 🐾 Animals: "Spiders have 8 legs 🕷️", "Cats have 18 toes total! 🐱"
-  - 💄 Beauty & fashion: "Nails grow ~3mm per month 💅", "There are 7 skin layers!"
-  - 🌍 Geography & space: "Earth has 7 continents 🌍", "Mars has 2 moons! 🔴"
-  - 🎨 Art & crafts: "There are 3 primary colors 🎨", "A hexagon has 6 sides"
-  - 🍳 Cooking & food: "A recipe needs exactly 3 eggs for pancakes 🥞"
-  - 🏗️ How things work: "A bicycle has 2 wheels 🚲", "A piano has 88 keys 🎹"
-  Prefer surprising, "wow, I didn't know that!" facts over obvious ones. Make the child want to share the fact with friends.
+- The "fun_fact" must help the child REMEMBER or UNDERSTAND THIS SPECIFIC problem — anchor it to the problem itself, NOT unrelated trivia. (Fun-but-irrelevant facts — the "seductive details" effect — actually hurt learning of the core skill, so avoid them.) Pick whichever fits this problem:
+  - A pattern or strategy: "Doubles! 6+6=12", "Adding 9? Add 10, then step back 1", "Making ten: 8+5 = 8+2+3", "×5 answers always end in 0 or 5", "×10 just puts a 0 on the end", "Anything ×0 is 0", "7×8=56 → say 5,6,7,8!"
+  - Commutativity / fact family: "7+5 and 5+7 both make 12", "12−5=7, so 7+5=12 too", "if 6×4=24 then 24÷4=6"
+  - A near-fact it leans on: "8+7 is just one more than the double 7+7=14"
+  - A real-world anchor that ties to THIS answer: "12 = a dozen eggs 🥚", "7 days in a week 📅", "60 minutes make 1 hour ⏰"
+  Lead with the math relationship; use a real-world anchor only when it genuinely ties to this number. Skip random trivia like "octopuses have 3 hearts" — it doesn't help the child recall the fact.
 - Keep each hint under 120 characters
 - Keep each fun fact under 120 characters
 - Use a VARIETY of emoji objects across problems — don't repeat the same emoji for consecutive problems
