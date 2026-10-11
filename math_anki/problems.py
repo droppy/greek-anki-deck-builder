@@ -415,6 +415,9 @@ def generate_problems(level: int) -> List:
     elif kind in ("time", "shape", "money"):
         from .visual_problems import generate_visual_problems
         problems = generate_visual_problems(level_def)
+    elif kind in ("eur_count", "eur_total", "eur_change"):
+        from .euro_problems import generate_euro_problems
+        problems = generate_euro_problems(level_def)
     else:
         raise ValueError(f"Unknown level kind {kind!r} for level {level}")
 

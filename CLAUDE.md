@@ -24,6 +24,7 @@ greek-anki/
 │   ├── problems.py                  # Problem protocol + int/missing/compare kinds + dispatcher
 │   ├── fraction_problems.py         # FractionProblem + add/sub/simplify/multiply generators
 │   ├── visual_problems.py           # VisualProblem + clock/shape/coin SVG builders
+│   ├── euro_problems.py             # EuroProblem: count coins & notes (SVG), shop totals, change
 │   ├── generator.py                 # Claude API: batch hints (per-kind prompt template)
 │   ├── cache.py                     # SQLite cache (problem_key + age composite key)
 │   └── deck_builder.py             # Assemble problems + hints into APKG (+ SVG→PNG media)
@@ -63,6 +64,7 @@ greek-anki/
 │   │   ├── hint_prompt.txt          # Arithmetic hint prompt (int/missing/compare, age-tunable)
 │   │   ├── fraction_hint_prompt.txt # Fraction hint prompt (pizza/bar models, age-tunable)
 │   │   ├── visual_hint_prompt.txt   # Clock/shape/money hint prompt (image described verbally)
+│   │   ├── euro_hint_prompt.txt     # Euro money hint prompt (count / totals / change)
 │   │   └── order_prompt.txt         # Pedagogical ordering prompt
 │   ├── russian_abc/
 │   │   ├── mnemonic_prompt.txt      # Letter mnemonic prompt (age/gender-tunable)
@@ -175,12 +177,13 @@ python -m greek_anki cache-status --freq-db freq_list.sq3 --range 1 5000
 ### Key Details
 
 - Problems generated deterministically; Claude API generates only hints, fun facts, and difficulty ratings
-- **25 levels, L1-24 ordered by difficulty for a grade 1-3 child; L25 appended later so existing level numbers in `math.bat` don't shift** (run `python -m math_anki levels` for the live list with counts). Five problem **kinds**, each a dataclass implementing a shared `Problem` protocol (`key`, `kind`, `op`, `display`, `prompt_text`, `answer_label`, `problem_html`, `answer_html`):
+- **28 levels, L1-24 ordered by difficulty for a grade 1-3 child; L25-28 appended later so existing level numbers in `math.bat` don't shift** (run `python -m math_anki levels` for the live list with counts). Five problem **kinds**, each a dataclass implementing a shared `Problem` protocol (`key`, `kind`, `op`, `display`, `prompt_text`, `answer_label`, `problem_html`, `answer_html`):
   - **int** (`problems.MathProblem`): L1-3 within 10, L5-6 within 20, L8-9 within 100, L10-11 multiplication, L12 division, L14 mixed, L25 grade-2 division (÷1, n÷n, halving, then ÷3-÷5 with answers to 5; same keys as L12 so the two never duplicate)
   - **missing** (`problems.MissingProblem`): L4 missing addend (`3 + ? = 7`), L13 missing factor (`? × 4 = 12`)
   - **compare** (`problems.CompareProblem`): L7 `45 ? 54` → `<`/`>`/`=`
   - **fraction** (`fraction_problems.FractionProblem`): L15-16 add/sub like-denominators (small/big), L17-18 simplify (small/big), L19-20 multiply (small/big), L21 add/sub unlike-denominators (advanced)
-  - **time/shape/money** (`visual_problems.VisualProblem`): L22 clocks, L23 2D shapes, L24 coins
+  - **time/shape/money** (`visual_problems.VisualProblem`): L22 clocks, L23 2D shapes, L24 coins (US: quarter/dime/nickel/penny, the US grade-2 standard)
+  - **euro** (`euro_problems.EuroProblem`): L26 count coins & notes (SVG at true relative size and colour), L27 shopping totals, L28 change. Each runs in stages (cents → whole euros → mixed; 50c steps before 10c). The kids use euros, so L24 is suspended in their deck. Keys are `eur:`-prefixed and must contain **no spaces**: `normalize_problem_key` strips spaces and `get_batch` returns the stripped keys, so a key with a space never finds its hint
 - **Fraction policy: "keep the denominator"** — like-denominator add/sub answers are NOT auto-reduced (`1/4 + 1/4 = 2/4`), so add/sub levels come *before* the simplify levels; multiply and unlike-denominator answers ARE reduced (`simplify_answer` flag controls this)
 - `generate_problems(level)` dispatches on `level_def["kind"]` (default `"int"`); fraction/visual modules are imported lazily. Level schema is `kind`-specific — see the `LEVELS` comment in `config.py` (int: `ops`+`a_range`/`b_range` or `pairs`, optional `max_result`/`count`/`keep_order` (skip difficulty sorting); any kind: optional `keep` (fixed random subset of the level's cards; lower it to shrink a level, never lower `count`, which swaps in unseen cards); missing: `ops`+ranges; compare: `deltas`/`step`; fraction: `frac_op`/`denom_range`/`like`/`simplify_answer`; visual: `granularity_minutes`/`shapes`/`max_cents`)
 - **Renumbering levels is safe**: cache is keyed by `(problem_key, age)` and GUIDs by `problem_key`, both independent of level number — renumbering does not invalidate cached hints or change Anki card identity. Same problem may recur across overlapping levels (e.g. L3 ⊃ L1+L2); a key always identifies one problem.
@@ -190,7 +193,7 @@ python -m greek_anki cache-status --freq-db freq_list.sq3 --range 1 5000
 - **Front = bare problem; hint lives on the BACK only** (protects retrieval practice — a front hint invites peeking before the child attempts recall). The back shows Answer + Hint + FunFact.
 - **Type-in answer**: `config.py` defines two template variants on ONE note type — standard and a `{{type:Answer}}` type-in front. `get_math_model(deck_name, type_in)` only swaps the template HTML; **model id, field list, and template name are identical either way, so flipping it and re-importing preserves Anki scheduling/progress**. `build_apkg(type_in=None)` auto-enables it only when every answer is plain text (int/missing decks); fraction/visual/compare answers carry HTML so it stays off. CLI: `--type-in/--no-type-in` (default auto). Note: type-in boxes only render in real review, NOT the desktop Preview dialog.
 - **Progress-safe edits**: card identity is `genanki.guid_for(problem.key, deck_name)` + model id from `deck_name`. Changing field CONTENT (colors), template HTML (hint placement, type-in), and CSS are all non-structural — Anki updates notes in place by GUID and preserves scheduling ("changes to front/back template do not prevent updates"). **Never add/remove/rename/reorder fields or card templates** on an existing deck — that triggers "note type has changed" and skips updates.
-- **Per-kind hint prompts**: `generator.py` groups uncached problems by family (int/missing/compare → `hint_prompt.txt`; fraction → `fraction_hint_prompt.txt`; time/shape/money → `visual_hint_prompt.txt`) and batches each with its template. Visual prompts describe the image verbally since Claude can't see the SVG. To add a generator, keep the `if isinstance(results, dict): results = [results]` fallback after `_extract_json`.
+- **Per-kind hint prompts**: `generator.py` groups uncached problems by family (int/missing/compare → `hint_prompt.txt`; fraction → `fraction_hint_prompt.txt`; time/shape/money → `visual_hint_prompt.txt`; eur_* → `euro_hint_prompt.txt`) and batches each with its template. Visual prompts describe the image verbally since Claude can't see the SVG. The euro prompt pins euro-only coin words and coin colours, and forbids coins that don't exist: early hints said "dimes", "silver 50c" and implied a 25c coin. To add a generator, keep the `if isinstance(results, dict): results = [results]` fallback after `_extract_json`.
 - Kid-friendly CSS: Comic Sans, gradient background, operation-specific colors from the **Okabe-Ito colour-blind-safe palette** (+ bluish-green, − vermillion, × blue, ÷ reddish-purple, compare teal, simplify purple). The +/− pair no longer uses the red/green that red-green CVD can't distinguish; the operation symbol is always shown too, so colour is never the sole cue.
 - **Fun facts are germane, not trivia**: the hint prompts steer `fun_fact` to reinforce the *specific* fact (a pattern/strategy, commutativity/fact-family, or a real-world anchor for that exact answer) rather than unrelated number trivia (avoids the "seductive details" effect that hurts learning).
 - Batch API calls: 20 problems per request

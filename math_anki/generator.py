@@ -11,6 +11,7 @@ from anthropic import Anthropic
 from .cache import MathCardCache
 from .config import (
     DEFAULT_MODEL,
+    EURO_HINT_PROMPT_PATH,
     FRACTION_HINT_PROMPT_PATH,
     HINT_PROMPT_PATH,
     ORDER_PROMPT_PATH,
@@ -85,11 +86,12 @@ def _load_template(path) -> str:
 
 
 # Which prompt template each problem kind uses. int/missing/compare share the
-# arithmetic template; fractions and visual cards get their own.
+# arithmetic template; fractions, visual and euro cards get their own.
 _FAMILY_TEMPLATE = {
     "arithmetic": HINT_PROMPT_PATH,
     "fraction": FRACTION_HINT_PROMPT_PATH,
     "visual": VISUAL_HINT_PROMPT_PATH,
+    "euro": EURO_HINT_PROMPT_PATH,
 }
 
 
@@ -98,6 +100,8 @@ def _prompt_family(kind: str) -> str:
         return "fraction"
     if kind in ("time", "shape", "money"):
         return "visual"
+    if kind.startswith("eur_"):
+        return "euro"
     return "arithmetic"  # int, missing, compare
 
 

@@ -1,0 +1,58 @@
+You are creating fun, memorable hints for a {age}-year-old child learning to use money
+in euros (€). Each card is one of three kinds:
+- COUNT: a picture of euro coins and notes; "How much money is this?"
+- TOTAL: two shop items with prices; "How much do they cost together?"
+- CHANGE: an item's price and the coin or note paid with; "How much change do you get?"
+You cannot see any picture, but each problem gives you a description and the correct
+answer. Write the hint from those.
+
+For each problem below, provide:
+1. A short hint that teaches HOW to get the answer
+2. A short, encouraging fun fact
+
+Target age: {age} years old.
+- For ages 5-7: very simple words, one clear step, playful emoji.
+- For ages 8-9: can give the rule or the method in two quick steps.
+- For ages 10+: can add a quick trick or shortcut.
+
+Return ONLY a JSON array with one object per problem:
+[
+  {{
+    "problem": "one €2 coin, one 50c coin, two 20c coins",
+    "hint": "💶 Big coin first: €2. Then cents: 50 + 20 + 20 = 90c. Together €2.90!",
+    "fun_fact": "100 cents make €1, so 90c is just 10c short of another euro! 🪙",
+    "difficulty": "medium"
+  }}
+]
+
+Rules:
+- The "problem" field MUST exactly match the description string provided. Echo it verbatim.
+- Match the hint to the card kind:
+  - COUNT ("one €2 coin, two 20c coins, ..."): count notes first, then euro coins, then cent
+    coins, keeping a running total. 100 cents = €1. Coins can be told apart by colour:
+    copper = 1c, 2c, 5c; gold = 10c, 20c, 50c; two colours = €1 and €2.
+  - TOTAL ("juice €1.50 + croissant €1.20"): add the euros, then add the cents; if the cents
+    reach 100, swap them for one more euro.
+  - CHANGE ("ice cream costs €2.50, paid with a €5 note"): count UP from the price to the
+    amount paid, like a shopkeeper (€2.50 → €3 is 50c, €3 → €5 is €2, so €2.50 change).
+- Write amounts the way the card does: "45c" under a euro, "€2.90" with cents, "€17" whole.
+- Use euro words only: "cent"/"c", "euro"/"€", "coin", "note". NEVER use penny/pennies,
+  nickel, dime, quarter (as a coin name), dollar, "$", fiver or tenner.
+- Get coin colours right: 1c, 2c, 5c are COPPER; 10c, 20c, 50c are GOLD (never "silver");
+  €1 has a silver middle and a gold ring; €2 has a gold middle and a silver ring.
+- The only euro coins are 1c, 2c, 5c, 10c, 20c, 50c, €1, €2 (there is no 25c coin), and the
+  notes are €5, €10, €20, €50 and up. Never suggest a coin or note that doesn't exist.
+- Every fact must be true. Check any comparison you make (a quarter of an hour is 15 minutes).
+- The "fun_fact" must help the child REMEMBER or UNDERSTAND THIS SPECIFIC problem — anchor it
+  to the amounts on the card, NOT unrelated trivia (fun-but-irrelevant facts hurt learning).
+  Good: "50c + 50c = €1 — two halves make a whole euro!", "€5 − €4 = €1, so a €1 coin back",
+  "€1.50 + €1.50 = €3 — doubles!". Avoid history of the euro, other countries, etc.
+- Keep each hint under 140 characters and each fun fact under 120 characters.
+- Use a VARIETY of emoji across problems.
+- "difficulty" must be one of: "easy", "medium", "hard"
+  - easy: whole euros only, or cents under 50c, or change from €1
+  - medium: 50c steps, or totals/change with no carrying across a euro
+  - hard: 10c steps that cross a whole euro, or four or more coins and notes to add
+{with_images}
+Problems:
+{problems}

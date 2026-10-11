@@ -11,6 +11,7 @@ _PROMPT_DIR = Path(__file__).parent.parent / "prompts" / "math"
 HINT_PROMPT_PATH = _PROMPT_DIR / "hint_prompt.txt"
 FRACTION_HINT_PROMPT_PATH = _PROMPT_DIR / "fraction_hint_prompt.txt"
 VISUAL_HINT_PROMPT_PATH = _PROMPT_DIR / "visual_hint_prompt.txt"
+EURO_HINT_PROMPT_PATH = _PROMPT_DIR / "euro_hint_prompt.txt"
 ORDER_PROMPT_PATH = _PROMPT_DIR / "order_prompt.txt"
 
 # Anki field names in order
@@ -188,6 +189,7 @@ hr {
 #   compare   -> a_range, deltas, step; optional count
 #   fraction  -> frac_op, denom_range, like, simplify_answer, ...  (see fraction_problems.py)
 #   time/shape/money -> see visual_problems.py
+#   eur_count/eur_total/eur_change -> per_stage; eur_total also max_total (see euro_problems.py)
 #
 # NOTE: the card cache is keyed by (problem_key, age) and Anki GUIDs by
 # problem_key, both independent of the level NUMBER -- so this renumbering does
@@ -375,5 +377,23 @@ LEVELS = {
             + [(d * q, d) for q in range(2, 6) for d in (3, 4, 5)]     # ÷3–÷5, answers to 5
         ),
         "keep_order": True,
+    },
+    # ---- Euro money (grade 2). Appended like L25 so level numbers in math.bat
+    # stay put. L24 counts US coins (the US grade-2 standard); these replace it
+    # for kids who use euros. Each level runs in stages, easy -> hard. ----
+    26: {
+        "name": "Euro: count coins & notes",
+        "description": "Coins 1c–€2 and €5–€20 notes: cents, then euros, then both",
+        "kind": "eur_count", "grade": "2", "per_stage": 14,
+    },
+    27: {
+        "name": "Euro: shopping totals",
+        "description": "Add two prices up to €10: whole euros, 50c steps, then 10c steps",
+        "kind": "eur_total", "grade": "2", "per_stage": 8, "max_total": 1000,
+    },
+    28: {
+        "name": "Euro: change",
+        "description": "Pay with a coin or note: how much change? (count up from the price)",
+        "kind": "eur_change", "grade": "2", "per_stage": 8,
     },
 }

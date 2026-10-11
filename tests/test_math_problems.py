@@ -122,6 +122,34 @@ def test_interleave_levels_mixes_and_keeps_each_order():
     assert {type(x) for x in merged[:4]} == {str, int}  # early cards are mixed
 
 
+def test_euro_levels():
+    from math_anki.euro_problems import _COIN_SPEC, _NOTE_SPEC, SHOP_ITEMS, euro_label
+
+    assert (euro_label(45), euro_label(290), euro_label(1700)) == ("45c", "€2.90", "€17")
+    for lv in (26, 27, 28):
+        ps = generate_problems(lv)
+        keys = [p.key for p in ps]
+        assert ps and len(keys) == len(set(keys))
+        assert all(k.startswith("eur:") for k in keys)  # never collides with other kinds
+        assert not any(" " in k for k in keys)  # the cache strips spaces from keys
+        # the hint matcher keys on prompt_text, so it must be unique per level
+        assert len({p.prompt_text for p in ps}) == len(ps)
+
+    values = {**{d: d for d in _COIN_SPEC}, **{d: d for d in _NOTE_SPEC}}
+    for p in generate_problems(26):
+        pieces = [x.split("x") for x in p.key.split(":")[2].split("-")]
+        assert p.answer_cents == sum(values[int(d)] * int(k) for d, k in pieces)
+        assert "<svg" in p.svg and p.image_key in p.problem_html
+
+    price = {name: c for name, _e, c in SHOP_ITEMS}
+    for p in generate_problems(27):
+        a, b = p.prompt_text.split(" + ")
+        assert p.answer_cents == price[a.rsplit(" ", 1)[0]] + price[b.rsplit(" ", 1)[0]] <= 1000
+    for p in generate_problems(28):
+        paid = int(p.key.split("/")[1])
+        assert 0 < p.answer_cents < paid
+
+
 def test_grade2_division_level():
     ps = generate_problems(25)
     keys = [p.key for p in ps]
