@@ -68,6 +68,30 @@ RUSSIAN_ALPHABET: List[RussianLetter] = [
 # fmt: on
 
 
+# Pedagogical order for English-speaking kids:
+# 1. True friends (look & sound like English) — instant wins
+# 2. Easy new shapes (distinctive shape, familiar English sound)
+# 3. Tricky friends (look like English letters, different sound!)
+# 4. Distinctive Russian sounds, compound vowels, and modifier signs
+PEDAGOGICAL_ORDER: List[str] = [
+    # Group 1: True friends
+    "а", "к", "м", "о", "т",
+    # Group 2: Easy new shapes
+    "б", "г", "д", "л", "п", "з", "и", "ф",
+    # Group 3: Tricky friends (false friends)
+    "в", "е", "н", "р", "с", "у", "х",
+    # Group 4: Distinctive sounds, compound vowels & signs
+    "ж", "ш", "щ", "ц", "ч", "ё", "й", "ы", "э", "ю", "я", "ь", "ъ",
+]
+
+LETTER_GROUPS = {
+    **{ch: "true-friend" for ch in ("а", "к", "м", "о", "т")},
+    **{ch: "new-shape" for ch in ("б", "г", "д", "л", "п", "з", "и", "ф")},
+    **{ch: "tricky-friend" for ch in ("в", "е", "н", "р", "с", "у", "х")},
+    **{ch: "special-sound" for ch in ("ж", "ш", "щ", "ц", "ч", "ё", "й", "ы", "э", "ю", "я", "ь", "ъ")},
+}
+
+
 def get_letter(char: str) -> RussianLetter:
     """Look up a letter by its upper or lower form."""
     char = char.strip()
@@ -77,6 +101,11 @@ def get_letter(char: str) -> RussianLetter:
     raise ValueError(f"Unknown Russian letter: {char!r}")
 
 
-def get_all_letters() -> List[RussianLetter]:
-    """Return all 33 letters in order."""
-    return list(RUSSIAN_ALPHABET)
+def get_all_letters(order: str = "alphabetical") -> List[RussianLetter]:
+    """Return all 33 letters in 'alphabetical' or 'pedagogical' order."""
+    if order == "alphabetical":
+        return list(RUSSIAN_ALPHABET)
+    if order == "pedagogical":
+        by_lower = {lt.lower: lt for lt in RUSSIAN_ALPHABET}
+        return [by_lower[ch] for ch in PEDAGOGICAL_ORDER]
+    raise ValueError(f"Unknown letter order {order!r}; expected 'alphabetical' or 'pedagogical'")

@@ -174,6 +174,37 @@ hr {
     font-size: 26px;
     color: #2c3e50;
     margin-top: 6px;
+}
+/* Dark mode support (Anki Desktop/Mobile .nightMode + system preference) */
+.nightMode .card, .night_mode .card {
+    background: linear-gradient(135deg, #1e2430 0%, #2b3344 100%);
+    color: #ecf0f1;
+}
+.nightMode .problem, .night_mode .problem,
+.nightMode .question, .night_mode .question {
+    color: #ecf0f1;
+}
+.nightMode .answer, .night_mode .answer {
+    color: #58d68d;
+}
+.nightMode .funfact, .night_mode .funfact {
+    color: #d2b4de;
+    background: rgba(255, 255, 255, 0.08);
+}
+.nightMode #typeans, .night_mode #typeans {
+    background: #1b212c;
+    color: #ecf0f1;
+    border-color: #5dade2;
+}
+@media (prefers-color-scheme: dark) {
+    .card {
+        background: linear-gradient(135deg, #1e2430 0%, #2b3344 100%);
+        color: #ecf0f1;
+    }
+    .problem, .question { color: #ecf0f1; }
+    .answer { color: #58d68d; }
+    .funfact { color: #d2b4de; background: rgba(255, 255, 255, 0.08); }
+    #typeans { background: #1b212c; color: #ecf0f1; border-color: #5dade2; }
 }"""
 
 # Level definitions. Levels are ordered by difficulty for a grade 1-3 child.

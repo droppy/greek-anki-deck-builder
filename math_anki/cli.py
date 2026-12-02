@@ -26,7 +26,13 @@ from .generator import (
     get_api_key,
     store_api_key,
 )
-from .problems import MathProblem, deduplicate_levels, generate_problems, interleave_levels
+from .problems import (
+    MathProblem,
+    deduplicate_levels,
+    generate_problems,
+    interleave_levels,
+    interleave_levels_banded,
+)
 
 console = Console()
 
@@ -179,15 +185,19 @@ def generate_cmd(level, age, model, cache_db, with_images, refresh, yes, delay):
 )
 @click.option(
     "--interleave", is_flag=True,
-    help="Mix levels through the deck (each keeps its easy-to-hard order) "
+    help="Mix levels through the deck in progressive bands (each keeps its easy-to-hard order) "
          "instead of one level after another",
 )
+@click.option(
+    "--interleave-band-size", type=int, default=4, show_default=True,
+    help="Levels mixed per band when --interleave is set (0 = flat mix across all levels)",
+)
 @click.option("-y", "--yes", is_flag=True, help="Skip confirmation")
-def build_deck_cmd(level, age, deck_name, output, cache_db, image_dir, generate_missing, refresh, model, with_images, type_in, difficulty, interleave, yes):
+def build_deck_cmd(level, age, deck_name, output, cache_db, image_dir, generate_missing, refresh, model, with_images, type_in, difficulty, interleave, interleave_band_size, yes):
     """Build an APKG deck from cached hints."""
     per_level = deduplicate_levels([generate_problems(lv) for lv in sorted(set(level))])
     if interleave:
-        all_problems = interleave_levels(per_level)
+        all_problems = interleave_levels_banded(per_level, band_size=interleave_band_size)
     else:
         all_problems = [p for problems in per_level for p in problems]
 

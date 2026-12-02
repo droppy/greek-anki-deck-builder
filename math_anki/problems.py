@@ -212,11 +212,7 @@ class CompareProblem:
 
     @property
     def answer_html(self) -> str:
-        color = OP_COLORS.get("cmp", "#16a085")
-        return (
-            f'<span style="color:{color};font-size:1.2em">'
-            f"{html.escape(self.answer)}</span>"
-        )
+        return html.escape(self.answer)
 
     @property
     def problem_html(self) -> str:
@@ -466,6 +462,24 @@ def interleave_levels(levels: List[List]) -> List:
     ]
     placed.sort(key=lambda t: (t[0], t[1]))
     return [p for _, _, p in placed]
+
+
+def interleave_levels_banded(levels: List[List], band_size: int = 4) -> List:
+    """Interleave levels in progressive bands of ``band_size`` topics at a time.
+
+    When a deck combines 10-16 levels, flat interleaving introduces every topic
+    on Day 1 (including fractions and division before single-digit sums).
+    Banded interleaving mixes only ``band_size`` adjacent levels at a time so
+    foundational levels lead and each day stays varied without overwhelming
+    young learners. ``band_size <= 0`` falls back to flat interleaving.
+    """
+    non_empty = [g for g in levels if g]
+    if band_size <= 0 or len(non_empty) <= band_size:
+        return interleave_levels(non_empty)
+    result = []
+    for i in range(0, len(non_empty), band_size):
+        result.extend(interleave_levels(non_empty[i : i + band_size]))
+    return result
 
 
 def _difficulty_score(p: MathProblem) -> float:

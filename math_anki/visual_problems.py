@@ -37,10 +37,7 @@ class VisualProblem:
 
     @property
     def answer_html(self) -> str:
-        return (
-            '<span style="color:#27ae60;font-weight:bold">'
-            f"{html.escape(self.answer_label)}</span>"
-        )
+        return html.escape(self.answer_label)
 
     @property
     def problem_html(self) -> str:
@@ -68,6 +65,17 @@ def clock_svg(h: int, m: int) -> str:
         f"<circle cx='{cx}' cy='{cy}' r='{r}' fill='#FFFDF5' "
         "stroke='#2c3e50' stroke-width='5'/>",
     ]
+    # 60 subtle minute ticks (skipped on 5-minute positions where hour ticks sit)
+    for m_tick in range(60):
+        if m_tick % 5 == 0:
+            continue
+        ang = m_tick * 6
+        x1, y1 = _polar(cx, cy, r - 4, ang)
+        x2, y2 = _polar(cx, cy, r - 9, ang)
+        p.append(
+            f"<line x1='{x1:.1f}' y1='{y1:.1f}' x2='{x2:.1f}' y2='{y2:.1f}' "
+            "stroke='#95a5a6' stroke-width='1.5'/>"
+        )
     for i in range(1, 13):
         ang = i * 30
         x1, y1 = _polar(cx, cy, r - 4, ang)

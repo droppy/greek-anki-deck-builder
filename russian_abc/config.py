@@ -106,7 +106,41 @@ hr {
 .card { background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); }
 .card:has(.lt-vowel) { background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); }
 .card:has(.lt-consonant) { background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); }
-.card:has(.lt-sign) { background: linear-gradient(135deg, #e0e0e0 0%, #f5f5f5 100%); }"""
+.card:has(.lt-sign) { background: linear-gradient(135deg, #e0e0e0 0%, #f5f5f5 100%); }
+
+/* Dark mode support */
+.nightMode .card, .night_mode .card {
+    background: linear-gradient(135deg, #1e2430 0%, #2b3344 100%);
+    color: #ecf0f1;
+}
+.nightMode .card:has(.lt-vowel), .night_mode .card:has(.lt-vowel) {
+    background: linear-gradient(135deg, #4a2c2a 0%, #3a2328 100%);
+}
+.nightMode .card:has(.lt-consonant), .night_mode .card:has(.lt-consonant) {
+    background: linear-gradient(135deg, #1e3148 0%, #243b55 100%);
+}
+.nightMode .card:has(.lt-sign), .night_mode .card:has(.lt-sign) {
+    background: linear-gradient(135deg, #2c2f36 0%, #3a3f47 100%);
+}
+.nightMode .letter-display, .night_mode .letter-display { color: #f8f9fa; }
+.nightMode .letter-name, .night_mode .letter-name { color: #bdc3c7; }
+.nightMode .sound, .night_mode .sound { color: #7fb3d5; }
+.nightMode .mnemonic, .night_mode .mnemonic {
+    color: #d7bde2;
+    background: rgba(255, 255, 255, 0.08);
+}
+.nightMode .example, .night_mode .example { color: #82e0aa; }
+@media (prefers-color-scheme: dark) {
+    .card { background: linear-gradient(135deg, #1e2430 0%, #2b3344 100%); color: #ecf0f1; }
+    .card:has(.lt-vowel) { background: linear-gradient(135deg, #4a2c2a 0%, #3a2328 100%); }
+    .card:has(.lt-consonant) { background: linear-gradient(135deg, #1e3148 0%, #243b55 100%); }
+    .card:has(.lt-sign) { background: linear-gradient(135deg, #2c2f36 0%, #3a3f47 100%); }
+    .letter-display { color: #f8f9fa; }
+    .letter-name { color: #bdc3c7; }
+    .sound { color: #7fb3d5; }
+    .mnemonic { color: #d7bde2; background: rgba(255, 255, 255, 0.08); }
+    .example { color: #82e0aa; }
+}"""
 
 # Background colors by letter type (inline style fallback)
 LETTER_TYPE_COLORS = {

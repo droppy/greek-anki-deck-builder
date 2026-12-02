@@ -89,12 +89,14 @@ def generate_cmd(level, age, gender, model, cache_db, refresh, yes):
 @click.option("-o", "--output", type=click.Path(), default=None)
 @click.option("--cache-db", type=click.Path(), default=DEFAULT_CARD_CACHE)
 @click.option("--image-dir", type=click.Path(), default=DEFAULT_IMAGE_DIR)
+@click.option("--with-audio", is_flag=True, help="Synthesize native Russian TTS audio via edge-tts")
+@click.option("--audio-dir", type=click.Path(), default="russian_dict_audio", help="Audio cache directory")
 @click.option("--generate-missing", is_flag=True)
 @click.option("--refresh", "--force", "refresh", is_flag=True, help="Regenerate ALL words before building")
 @click.option("--model", "-m", default=DEFAULT_MODEL)
 @click.option("-y", "--yes", is_flag=True)
 def build_deck_cmd(level, age, gender, deck_name, output, cache_db, image_dir,
-                   generate_missing, refresh, model, yes):
+                   with_audio, audio_dir, generate_missing, refresh, model, yes):
     """Build an APKG deck from cached word cards."""
     words = get_words(level)
     if deck_name is None:
@@ -141,7 +143,8 @@ def build_deck_cmd(level, age, gender, deck_name, output, cache_db, image_dir,
 
         result_path = build_apkg(
             words, cached, deck_name=deck_name, output_path=output,
-            tags=tags, image_dir=image_dir, progress_callback=build_progress,
+            tags=tags, image_dir=image_dir, with_audio=with_audio,
+            audio_dir=audio_dir, progress_callback=build_progress,
         )
         stats = cache.stats(age, gender)
         console.print(

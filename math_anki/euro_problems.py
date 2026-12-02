@@ -75,10 +75,7 @@ class EuroProblem:
 
     @property
     def answer_html(self) -> str:
-        return (
-            '<span style="color:#27ae60;font-weight:bold">'
-            f"{html.escape(self.answer_label)}</span>"
-        )
+        return html.escape(self.answer_label)
 
     @property
     def problem_html(self) -> str:

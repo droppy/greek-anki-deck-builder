@@ -61,10 +61,14 @@ CARD_CSS = """\
     background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
 }
 .word {
-    font-size: 48px;
+    font-size: clamp(24px, 6vw, 48px);
     font-weight: bold;
     color: #2c3e50;
     margin: 15px 0;
+    line-height: 1.25;
+}
+.word-long {
+    font-size: clamp(20px, 4.5vw, 32px);
 }
 .translation {
     font-size: 28px;
@@ -110,4 +114,27 @@ hr {
     color: #95a5a6;
     font-style: italic;
     margin-bottom: 5px;
+}
+/* Dark mode support */
+.nightMode .card, .night_mode .card {
+    background: linear-gradient(135deg, #1e2430 0%, #2b3344 100%);
+    color: #ecf0f1;
+}
+.nightMode .word, .night_mode .word { color: #f8f9fa; }
+.nightMode .translation, .night_mode .translation { color: #58d68d; }
+.nightMode .example, .night_mode .example {
+    color: #85c1e9;
+    background: rgba(133, 193, 233, 0.12);
+}
+.nightMode .mnemonic, .night_mode .mnemonic {
+    color: #d7bde2;
+    background: rgba(215, 189, 226, 0.12);
+}
+.nightMode .card-label, .night_mode .card-label { color: #95a5a6; }
+@media (prefers-color-scheme: dark) {
+    .card { background: linear-gradient(135deg, #1e2430 0%, #2b3344 100%); color: #ecf0f1; }
+    .word { color: #f8f9fa; }
+    .translation { color: #58d68d; }
+    .example { color: #85c1e9; background: rgba(133, 193, 233, 0.12); }
+    .mnemonic { color: #d7bde2; background: rgba(215, 189, 226, 0.12); }
 }"""

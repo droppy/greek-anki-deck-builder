@@ -163,12 +163,18 @@ def generate_images_cmd(age, gender, cache_db, image_dir, delay, yes):
 @click.option("--generate-missing", is_flag=True, help="Generate mnemonics for uncached letters")
 @click.option("--refresh", "--force", "refresh", is_flag=True, help="Regenerate ALL mnemonics before building")
 @click.option("--with-images", is_flag=True, help="Also generate DALL-E images if missing")
+@click.option("--with-audio", is_flag=True, help="Synthesize native Russian TTS audio via edge-tts")
+@click.option("--audio-dir", type=click.Path(), default="russian_abc_audio", help="Audio cache directory")
+@click.option(
+    "--order", type=click.Choice(["pedagogical", "alphabetical"]), default="pedagogical",
+    show_default=True, help="Card introduction order (pedagogical = true friends first)",
+)
 @click.option("--image-dir", type=click.Path(), default=DEFAULT_IMAGE_DIR, help="Image directory")
 @click.option("--model", "-m", default=DEFAULT_MODEL, help="Claude model")
 @click.option("-y", "--yes", is_flag=True, help="Skip confirmation")
-def build_deck_cmd(age, gender, deck_name, output, cache_db, generate_missing, refresh, with_images, image_dir, model, yes):
+def build_deck_cmd(age, gender, deck_name, output, cache_db, generate_missing, refresh, with_images, with_audio, audio_dir, order, image_dir, model, yes):
     """Build an APKG deck from cached mnemonics and images."""
-    letters = get_all_letters()
+    letters = get_all_letters(order=order)
 
     if deck_name is None:
         deck_name = f"Russian ABC (age {age})"
@@ -244,7 +250,8 @@ def build_deck_cmd(age, gender, deck_name, output, cache_db, generate_missing, r
 
         result_path = build_apkg(
             letters, cached, deck_name=deck_name, output_path=output, tags=tags,
-            image_dir=image_dir, progress_callback=build_progress,
+            image_dir=image_dir, with_audio=with_audio, audio_dir=audio_dir,
+            progress_callback=build_progress,
         )
 
         stats = cache.stats(age, gender)

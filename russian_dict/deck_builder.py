@@ -84,15 +84,27 @@ def _render_svgs(words, cached_data, image_dir, progress_callback=None):
 
 
 def build_note_data(word: RussianWord, cached: Optional[dict],
-                    rendered_images: Optional[Dict[str, Path]] = None) -> tuple:
+                    rendered_images: Optional[Dict[str, Path]] = None,
+                    audio_files: Optional[Dict[str, Path]] = None) -> tuple:
     esc = html.escape
+    media: List[Path] = []
 
-    word_html = esc(word.russian)
+    if len(word.russian) > 18:
+        word_html = f'<span class="word-long">{esc(word.russian)}</span>'
+    else:
+        word_html = esc(word.russian)
+
+    audio_key = _safe_image_key(word.key)
+    if audio_files and audio_key in audio_files:
+        ap = audio_files[audio_key]
+        if ap.exists():
+            word_html += f" [sound:{ap.name}]"
+            media.append(ap)
+
     translation_html = ""
     example_html = ""
     mnemonic_html = ""
     visual_html = ""
-    image_file = None
 
     if cached:
         translation_html = esc(cached.get("translation", word.english))
@@ -111,14 +123,14 @@ def build_note_data(word: RussianWord, cached: Optional[dict],
         if cached.get("image_path") and Path(cached["image_path"]).exists():
             p = Path(cached["image_path"])
             visual_html = f'<img{img_cls} src="{esc(p.name)}">'
-            image_file = p
+            media.append(p)
 
         img_key = _safe_image_key(word.key)
         if not visual_html and rendered_images and img_key in rendered_images:
             p = rendered_images[img_key]
             if p.exists():
                 visual_html = f'<img{img_cls} src="{esc(p.name)}">'
-                image_file = p
+                media.append(p)
     else:
         translation_html = esc(word.english)
 
@@ -128,7 +140,7 @@ def build_note_data(word: RussianWord, cached: Optional[dict],
         "example": example_html,
         "mnemonic": mnemonic_html,
         "visual": visual_html,
-    }, image_file
+    }, media
 
 
 def build_apkg(
@@ -138,6 +150,8 @@ def build_apkg(
     output_path: Optional[str | Path] = None,
     tags: Optional[List[str]] = None,
     image_dir: str | Path = DEFAULT_IMAGE_DIR,
+    with_audio: bool = False,
+    audio_dir: str | Path = "russian_dict_audio",
     progress_callback=None,
 ) -> Path:
     if output_path is None:
@@ -148,6 +162,19 @@ def build_apkg(
 
     rendered = _render_svgs(words, cached_data, image_dir, progress_callback)
 
+    audio_files: Dict[str, Path] = {}
+    if with_audio:
+        from russian_abc.tts import generate_tts_batch
+
+        tts_items = [
+            {"key": _safe_image_key(w.key), "text": w.russian}
+            for w in words
+            if w.pos != "grammar"
+        ]
+        audio_files = generate_tts_batch(
+            tts_items, audio_dir, progress_callback=progress_callback
+        )
+
     model = get_dict_model(deck_name)
     deck = genanki.Deck(deck_id_from_name(deck_name), deck_name)
     base_tags = tags or []
@@ -155,12 +182,15 @@ def build_apkg(
 
     for position, word in enumerate(words, start=1):
         cached = cached_data.get(word.key)
-        note_data, image_file = build_note_data(word, cached, rendered)
+        note_data, note_media = build_note_data(
+            word, cached, rendered, audio_files=audio_files
+        )
 
-        if image_file and image_file.exists():
-            abs_path = str(image_file.resolve())
-            if abs_path not in media_files:
-                media_files.append(abs_path)
+        for mf in note_media:
+            if mf.exists():
+                abs_path = str(mf.resolve())
+                if abs_path not in media_files:
+                    media_files.append(abs_path)
 
         card_tags = list(base_tags) + [f"theme::{word.theme}", f"level::{word.level}", f"pos::{word.pos}"]
 
