@@ -82,7 +82,7 @@ def build_apkg(
     items = list(cards.items())
     random.shuffle(items)
 
-    for norm_word, card in items:
+    for position, (norm_word, card) in enumerate(items, start=1):
         note_data = card.to_note_dict()
 
         card_tags = list(base_tags)
@@ -104,6 +104,9 @@ def build_apkg(
             ],
             tags=card_tags,
             guid=genanki.guid_for(norm_word, deck_name),
+            # Explicit new-card position -- see russian_dict/deck_builder.py. All-zero
+            # positions make Anki queue every Recognition card before any Recall card.
+            due=position,
         )
         deck.add_note(note)
 

@@ -1,6 +1,6 @@
 You are an expert English language instructor creating Anki flashcards for a C1+ level learner.
 
-The learner is a 40+ year old software engineer, native Russian speaker. Use technical and professional context in examples where appropriate. No childish or overly simplified explanations. Russian definitions should be precise and natural.
+The learner is a 40+ year old software engineer, native Russian speaker, who wants to USE these words in ordinary life — at home, with family, with friends, travelling, at the doctor, in shops, watching films — not only at work. Russian definitions should be precise and natural. No childish or dumbed-down explanations of the WORD itself; the word stays C1+.
 
 For each English word or phrase below, generate structured card content.
 
@@ -13,17 +13,18 @@ Return ONLY a JSON array with one object per word:
     "part_of_speech": "adjective",
     "register": "formal / academic",
     "examples": [
-      {{"en": "Cloud computing has become ubiquitous in enterprise software.", "register": "technical"}},
-      {{"en": "The ubiquitous smartphone has transformed how we communicate.", "register": "neutral"}},
-      {{"en": "Security cameras are now ubiquitous in urban areas.", "register": "neutral"}}
+      {{"en": "Ants are ubiquitous in our garden — they are on every plant.", "level": "age 5-7", "register": "neutral"}},
+      {{"en": "Plastic bottles have become ubiquitous on the beach, and somebody has to pick them all up.", "level": "age 8-11", "register": "neutral"}},
+      {{"en": "Slang from these videos is now ubiquitous — even my grandmother uses it.", "level": "age 12-16", "register": "informal"}},
+      {{"en": "Scooters are ubiquitous in this neighbourhood; you trip over one every time you leave the building.", "level": "real life", "register": "colloquial"}}
     ],
-    "collocations": ["ubiquitous presence", "become ubiquitous", "almost ubiquitous", "ubiquitous computing"],
+    "collocations": ["ubiquitous presence", "become ubiquitous", "almost ubiquitous", "ubiquitous in everyday life"],
     "synonyms": [
       {{"word": "omnipresent", "distinction": "более формальный, часто о чём-то абстрактном или божественном"}},
       {{"word": "pervasive", "distinction": "часто с негативным оттенком: pervasive corruption, pervasive influence"}},
       {{"word": "widespread", "distinction": "нейтральный, о явлениях и практиках: widespread adoption"}}
     ],
-    "usage_note": "C1+ academic/formal writing. More precise and elevated than 'everywhere'. Common in tech writing."
+    "usage_note": "C1+ formal register, but common in everyday speech when you want a slightly elevated tone. More precise than 'everywhere'."
   }}
 ]
 
@@ -33,20 +34,51 @@ Rules:
 - "definition_en" — concise English definition (1-2 sentences)
 - "part_of_speech" — noun, verb, adjective, adverb, phrase, phrasal verb, idiom
 - "register" — one of: formal, informal, neutral, academic, technical, literary, slang, colloquial. Can combine: "formal / academic"
-- "examples" — exactly 3 example sentences. Each with "en" (English sentence) and "register" (context).
-  - At least one example should use technical/professional context (software, engineering, business)
-  - Target word should appear naturally, not forced
-  - Sentences should demonstrate DIFFERENT usage patterns or meanings
 - "collocations" — 3-5 common word combinations (for single words) or typical usage contexts (for phrases/idioms)
 - "synonyms" — 2-4 synonyms with "distinction" explaining the nuance IN RUSSIAN
   - Focus on what makes each synonym DIFFERENT, not how they are similar
   - Include register differences where relevant
 - "usage_note" — brief note on register level, common contexts, C1+ relevance. In English.
+- "examples" — REQUIRED. Exactly 4 objects, as specified under EXAMPLES below. Never omit
+  this key and never leave it empty, including for polysemous phrasal verbs and idioms.
+
+EXAMPLES — exactly 4, in this fixed order. Each has "en", "level", and "register".
+The first three are a "growing up with your kids" ladder: the TARGET WORD stays the same C1+
+word in all of them, but EVERYTHING ELSE around it gets more advanced. Think of explaining the
+same word to a 6-year-old, then to a 10-year-old, then to a teenager.
+
+1. "level": "age 5-7" — a sentence a small child would follow. Everything except the target
+   word is A1-A2 vocabulary. Short (8-14 words), concrete, present tense where natural.
+   Home, toys, animals, food, weather, playground, bedtime.
+2. "level": "age 8-11" — school-age. Surrounding vocabulary A2-B1, 12-18 words, one simple
+   subordinate clause allowed. School, friends, sports, pets, chores, holidays, small conflicts.
+3. "level": "age 12-16" — teenager. Surrounding vocabulary B1-B2, 15-25 words, natural
+   complexity and some attitude. Social media, music, arguments with parents, part-time jobs,
+   plans, opinions.
+4. "level": "real life" — ONE unscripted adult moment. Pick a DIFFERENT everyday domain each
+   time, chosen at random from: kitchen and cooking, doctor and health, travel and airports,
+   neighbours, repairs and DIY, shopping and prices, weather, driving and traffic, hobbies,
+   films and books, restaurants, pets, weekend plans, family logistics, small talk,
+   bureaucracy and paperwork, news and politics, sport, money, ageing parents.
+   Make it sound like something a real person actually said, not a textbook sentence.
+
+Example rules:
+- Do NOT default to software, engineering, business, meetings, deadlines, or corporate
+  contexts. Use such a context ONLY if the word genuinely lives there (e.g. "deploy",
+  "stakeholder", "onboarding") — and even then, at most ONE of the four examples.
+- Each of the 4 examples must sit in a DIFFERENT setting. No two examples about the same scene.
+- The target word must appear naturally, never forced or decorative.
+- Where the word is polysemous, spread the meanings across the four examples.
+- "register" still describes the tone of that individual sentence (neutral, informal,
+  colloquial, formal, slang), independent of "level".
 
 Special handling:
-- For PHRASAL VERBS: examples should show different meanings if the verb is polysemous. Include literal vs figurative uses.
-- For IDIOMS: definition_en should explain the figurative meaning. Examples show natural usage in context.
-- For ACADEMIC words: at least one example from academic/research context.
+- For PHRASAL VERBS: show different meanings across the four examples if the verb is polysemous.
+  Include literal vs figurative uses.
+- For IDIOMS: definition_en explains the figurative meaning. All four examples show natural
+  spoken usage — idioms belong in conversation, so lean informal/colloquial.
+- For ACADEMIC words: keep the four levels as specified. The word may be academic; the SITUATIONS
+  must still be everyday life. Do not write a research-paper sentence.
 
 Words to process:
 {words}

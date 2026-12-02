@@ -3,7 +3,7 @@ from pathlib import Path
 
 DEFAULT_WORD_DB = "english_words.sq3"
 DEFAULT_CARD_CACHE = "english_card_cache.sq3"
-DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
+DEFAULT_MODEL = "claude-opus-5"
 DEFAULT_LANG = "ru"
 PROMPTS_DIR = Path(__file__).parent.parent / "prompts" / "english"
 

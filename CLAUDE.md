@@ -369,12 +369,18 @@ python -m russian_dict build-deck --level all --age 8 --gender girl --generate-m
 - Built-in word lists: AWL (360), phrasal verbs (278), idioms (243), parenting (44), household (45), workplace (43), health (44), emotions (45), social (38), cultural (38), relationships (37), finance (40) = 1255 unique words
 - User-added words via `add` command — stored alongside built-in lists in unified SQLite DB
 - Bidirectional cards: Recognition (EN→RU) + Recall (RU→EN) = 2 cards per word
-- Cards have 6 fields: Word, Definition (RU+EN), Example (3 sentences with register tags), Collocations, Synonyms (with nuanced distinctions in Russian), Register + usage notes
+- Cards have 6 fields: Word, Definition (RU+EN), Example (4 sentences — see the graded ladder below), Collocations, Synonyms (with nuanced distinctions in Russian), Register + usage notes
 - Professional CSS: Georgia serif, monospace examples (familiar to engineers), dark mode support, register color-coded
 - Recall card has blurred example hint (hover/tap to reveal) to avoid giving away the answer
-- Claude prompt tuned for professional/technical context in examples
+- **Examples are a "growing up with your kids" ladder** — exactly 4 per card, in fixed order, each carrying a `level` field: `age 5-7`, `age 8-11`, `age 12-16`, `real life`. The target word stays C1+ in all four; only the SURROUNDING vocabulary climbs (A1-A2 → A2-B1 → B1-B2), then one unscripted adult moment drawn at random from ~20 everyday domains (kitchen, doctor, travel, neighbours, repairs, bureaucracy, ...). The prompt explicitly forbids defaulting to software/business/corporate settings — allowed only if the word genuinely lives there, and then in at most one of the four.
+- `generator.render_fields()` prints the `level` as a small uppercase chip above each sentence, and a native-language translation under it when the example carries a `th`/`ru`/`native` key; cards cached before the graded prompt have neither and simply render without them, so the old cache stays valid
+- Known quirk (pre-existing): the generated `collocations` LIST is never shown on the card — the Collocations field is repurposed to hold pronunciation + morphology. The list is still generated and shown in `preview`
 - Multi-language support via `--lang` flag: definitions/synonyms in native language (default: ru)
-- Prompt templates at `prompts/english/card_prompt_{lang}.txt` — currently `ru` available
+- Prompt templates at `prompts/english/card_prompt_{lang}.txt` — `ru` and `th`, both on the graded ladder
+- **The `th` deck (`Eng-Thai C1`) is deliberately leaner than `ru`:** its prompt does not emit `synonyms`, `thai_trap` or `cultural_note` at all, so the Synonyms block and the ⚠️/📖 notes inside Definition render as nothing. Its 4 examples use Thai level labels (`อายุ 5-7 ปี`, `อายุ 8-11 ปี`, `อายุ 12-16 ปี`, `ชีวิตจริง`) and each carries a `th` key — a Thai rendering of the same sentence, shown under the English in a Thai-capable font
+- Card templates and the field list are IDENTICAL for every language — the leaner Thai card is achieved purely by leaving fields empty (`{{#Synonyms}}` hides an empty field). Never drop a field or template to slim a deck down; that breaks note identity
+- Default model is `claude-opus-5` (`english_anki/config.py`) — nuance-heavy bilingual work, so the Opus tier is worth it here; override per-run with `--model`
+- **Changing the prompt marks every card made from the old text as outdated** (see Card fingerprints below). `--refresh` on `generate` or `build-deck` regenerates just those; `--force` redoes everything. GUIDs are keyed on the normalized word, so re-importing the rebuilt APKG updates notes in place and keeps Anki scheduling
 - To add a new language: create `card_prompt_{code}.txt` (e.g., `card_prompt_th.txt` for Thai)
 
 ### English Anki Commands
@@ -403,18 +409,29 @@ preview WORD [--model M] [--lang LANG]                # Dry run — show card, n
 
 # Batch generation from lists
 generate [--category C] [-n N] [--model M] [--lang LANG] [-y]  # Generate cards for pending words
-  # --delay D        Delay between API batches (default: 1.0s)
+  # --refresh        Regenerate cards that are MISSING or OUTDATED (made by a different prompt
+  #                  template or model). Resumable: re-run after any interruption to continue.
+  #                  Looks at ALL words in scope, not just pending ones.
+  # --force          Regenerate EVERY word unconditionally (the old --refresh behaviour)
+  # --workers/-j N   Parallel API requests, 1-32 (default 1 = sequential, unchanged behaviour)
+  # --delay D        Delay between API batches (default: 1.0s; per worker when parallel)
   # --db DB          Word database path
   # --cache-db DB    Card cache path
   # Examples:
   #   python -m english_anki generate -c awl -n 50 -y
   #   python -m english_anki generate -c phrasal -y
+  #   python -m english_anki generate --refresh -y -j 16 --delay 0   # full refresh, ~25 min
 
 skip WORD... [--reason R] [--db DB]                   # Mark words as skipped
 
 # Deck building
 build-deck [--category C] [--deck-name NAME] [--lang LANG] [-o FILE]  # Build APKG from cache
   # --generate-missing   Generate uncached words before building
+  # --refresh            Before building, regenerate missing + outdated cards (resumable)
+  # --force              Before building, regenerate EVERY card unconditionally
+  # --workers/-j N       Parallel API requests when generating, 1-32 (default 1)
+  # Always builds from the WHOLE cache (a word whose regeneration failed keeps its old card),
+  # and ends with a WARNING naming any word that has no card or an outdated one, plus the fix.
   # --model M            Claude model (if generating)
   # -y                   Skip confirmation
   # --db DB              Word database path
@@ -453,8 +470,152 @@ python -m english_anki add "push the envelope" ubiquitous
 python -m english_anki build-deck -o english_all.apkg
 
 # Use a different model
-python -m english_anki add albeit --model claude-opus-4-6 --no-review
+python -m english_anki add albeit --model claude-opus-5 --no-review
+
+# After editing prompts/english/card_prompt_ru.txt — regenerate everything and
+# rebuild. Same deck name + same words = Anki updates notes in place, progress kept.
+python -m english_anki build-deck --refresh -y --deck-name "English C1+" -o english_c1.apkg
+
+# Cheaper: refresh one category only
+python -m english_anki generate -c idiom --refresh -y
+
+# Thai deck — note the separate cache and the exact deck name
+python -m english_anki build-deck --refresh -y --lang th --deck-name "Eng-Thai C1" \
+  --cache-db english_card_cache_th.sq3 -o english_c1_thai_v2.apkg
 ```
+
+### Live deck names (must match exactly — they key the GUIDs and notetype id)
+
+| Deck | `--deck-name` | `--lang` | `--cache-db` | notes in deck |
+|---|---|---|---|---|
+| Russian | `ru-c1` | `ru` | `english_card_cache.sq3` | 1254 |
+| Thai | `Eng-Thai C1` | `th` | `english_card_cache_th.sq3` | 1255 |
+
+Confirmed by reading the GUIDs, deck id and notetype id straight out of the shipped `.apkg`
+files. Do not guess them from filenames. (The old `build_rus_c1_deck.bat` said
+`"ru-eng c1"` — matching nothing, so it would have duplicated the entire deck. It has been
+deleted, along with `build_thai_c1_deck.bat`, in favour of the four scripts below.)
+
+### Batch scripts — cache-only vs LLM, split on purpose
+
+Each language deck has exactly two entry points. The split exists so that the free, instant,
+idempotent operation can never be confused with the slow, billable, cache-overwriting one.
+
+| Script | API calls | Cost | Time | What it does |
+|---|---|---|---|---|
+| `build_rus_c1_from_cache.bat` | none | free | seconds | Packages `english_card_cache.sq3` into `english_c1_ru.apkg` |
+| `build_rus_c1_regenerate.bat [category\|all] [workers]` | one per word | ~$50-100 full | ~25 min full at 16 | `generate --refresh -j N` then build |
+| `build_thai_c1_from_cache.bat` | none | free | seconds | Packages `english_card_cache_th.sq3` into `english_c1_thai.apkg` |
+| `build_thai_c1_regenerate.bat [category\|all] [workers]` | one per word | ~$80-150 full | ~25 min full at 16 | `generate --refresh -j N` then build |
+
+- **Cache-only builds cannot change card content**, only repackage it. Run them freely — after
+  a template/CSS edit, or to finish a partial regenerate.
+- **Regenerate scripts take an optional category** (`all`, `awl`, `phrasal`, `idiom`,
+  `household`, `emotions`, `parenting`, `health`, `workplace`, `finance`, `social`, `cultural`,
+  `relationships`) and an optional **worker count** (1-32, default 16). Empty or `all` means
+  every category (only the missing/outdated cards in it); a typed `YES` is required first. `all` exists so a worker count
+  can be given without picking a category: `build_thai_c1_regenerate.bat all 32`.
+- **Resumable.** The regenerate scripts use `--refresh`, which skips cards already current. After
+  ANY interruption (Ctrl+C, crash, spend limit), run the same script again and it continues.
+- Regenerate is deliberately **two steps** (`generate` writes the cache, `build-deck` reads it).
+  If packaging fails, the expensive generation is already saved and the `_from_cache` script
+  finishes the job for free.
+- Thai costs more per word than Russian: Thai script is token-expensive on output and every
+  example now carries a Thai translation too.
+- `.bat` files must be saved **CRLF**. LF-only batch files misparse under `cmd.exe`.
+
+### Card fingerprints — what "outdated" means, and why --refresh can resume
+
+- Every cached card stores `model` and `prompt_sha` (`generator.prompt_fingerprint(lang)`: the
+  first 16 hex chars of sha256 of the prompt template). A card is **current** when both equal
+  what a new generation would use now. Otherwise it is **outdated**; a word with no row at all
+  is **missing**. `generator.cache_freshness()` returns `(missing, outdated)`.
+- Any byte change to `card_prompt_{lang}.txt`, whitespace included, makes every card from that
+  language outdated. That's deliberate: a prompt edit is the reason to refresh.
+- `--refresh` = regenerate missing + outdated, so re-running continues rather than restarting.
+  `--force` = regenerate everything regardless.
+- `prompt_sha` was added 2026-09-18. `CardCache` adds the column to older cache files when it
+  opens them, and pre-existing rows start as NULL, which means outdated. On 2026-09-18, rows
+  that provably came from the then-current prompt (model `claude-opus-5`, generated after the
+  template's last modification, passing `_card_problem`) were stamped by a one-off script. The
+  result: ru 936 current; th 1254 current + 3 outdated (`the apple doesn't fall far from the
+  tree` from opus-4-6; `ubiquitous`, `albeit`, which are not in the word DB, so never built).
+
+### Fail-fast on account errors
+
+- `generator._is_fatal()` treats an API 400/401/403/404 as account-wide: every request in a run
+  is the same shape except the word, so these are never about one word. The first one stops the
+  run: no new requests start, those already sent are saved, then `FatalAPIError` is raised and
+  the CLI prints a clear message and exits 1. The fix is to re-run with `--refresh`.
+- Why: on 2026-09-18 a full ru refresh hit the workspace spend limit ("You have reached your
+  specified API usage limits…", HTTP 400). Before this, every remaining word failed separately:
+  319 errors and 319 missing cards.
+- Validation failures (`_card_problem` → `ValueError`) and 429/5xx are **not** fatal. 429s and
+  5xx are retried by the SDK; a bad card only fails that one word.
+- **Output-filter blocks are not fatal either** (`_is_output_blocked`), whatever their status
+  code. They concern one word's generated text; see "Output filter" below.
+
+### Output filter ("Output blocked by content filtering policy")
+
+- The API filters what Claude **writes**, not what you send. On 2026-09-18, `the apple doesn't
+  fall far from the tree` was blocked 5 of 5 times, in both ru and th: an `APIStatusError`,
+  HTTP 200, arriving mid-stream. Every visible block landed inside the `collocations` list,
+  just as the full 8-word idiom was written out yet again. It also appears in all 4 examples,
+  so that's ~10 verbatim copies per card. The content itself was harmless.
+- Adding "in collocations, write `…` instead of the phrase" made 6 of 6 pass, with the idiom
+  written 5-6 times instead of ~10. Conclusion: heavy verbatim repetition of one long phrase
+  trips the filter. That's an inference from this experiment, not documented filter behaviour.
+- Handling: `generate_card()` retries a blocked word with `OUTPUT_FILTER_HINT` appended, via
+  `generate_cards_batch(extra_instructions=...)`, up to `CARD_ATTEMPTS`. The hint is **never
+  in the template**, so `prompt_fingerprint` stays the same, the rescued card is stored as
+  current, and no other card is affected. Putting the rule in the prompt file instead would
+  change the fingerprint and mark all ~2500 cards across both decks outdated.
+- If a word stays blocked even with the hint, it fails alone: it keeps its old card and is
+  named in the end-of-run failed summary.
+
+### 2026-09-18 incident — Russian cache recreated empty
+
+- Before a full ru refresh, `english_card_cache.sq3` held 1254 sonnet-4-6 cards. Afterwards it
+  held only the 936 cards that run produced. Every row's `created_at` equals the file's own
+  creation time, and nothing in `english_anki` deletes rows or files. So the file was removed or
+  renamed just before the run, outside the code. The 319 words the spend limit cut off therefore
+  had no old card to fall back on.
+- Both caches were backed up with SQLite's backup API as
+  `english_card_cache.backup-2026-09-18.sq3` and `english_card_cache_th.backup-2026-09-18.sq3`,
+  before the fingerprint migration touched them.
+
+### Parallel generation (`--workers/-j`)
+
+- Worker threads make **only the API calls**. Every `cache.store()` and progress line happens on
+  the main thread, because `CardCache` holds one `sqlite3` connection, which must not cross
+  threads. Keep it that way if you touch `_generate_parallel`.
+- Words are fed to the pool **only as a slot frees up**, never queued inside it: at most N
+  requests exist at once, and on Ctrl+C there is no backlog an idle thread could still start.
+  Ctrl+C then waits for the requests already sent and caches them (they're billed regardless);
+  a second Ctrl+C skips that. Waits are timed at 1s because an untimed wait can swallow Ctrl+C
+  on Windows.
+- One shared `Anthropic` client (`max_retries=8`) across threads. The SDK retries 429s with
+  backoff and honours `retry-after`.
+- Cost does not depend on N, only wall clock does. Measured ~15-20s per Opus 5 card. This
+  account's Opus 5 limits, read from response headers on 2026-09-17: 10k requests/min, 10M input
+  and 2M output tokens/min. One worker uses ~14k output tokens/min, so 32 is nowhere near the
+  limit.
+- `workers=1` is the original sequential path, unchanged.
+
+### Broken-card guard
+
+- Claude occasionally returns a card missing a required key. Observed: `break up` came back with
+  **no `examples` key at all** (1 of 8 in one run). Without a guard, `--refresh` would silently
+  overwrite a good cached card with that.
+- `generate_card()` checks every result with `_card_problem()` (definition_en, a native
+  definition, and a non-empty `examples` list whose items all have `en`). It retries up to
+  `CARD_ATTEMPTS = 3`, then raises. The batch path records that as a failure: **not cached, old
+  card kept**, and the word is named in the end-of-run `N failed:` summary.
+- Both prompts also list `"examples"` as REQUIRED in their Rules section. Before, the examples
+  spec lived only in its own section below the rules.
+- The check deliberately does NOT require exactly 4 examples. In the 2026-09-18 run, 7 cards
+  (`area`, `implicit`, `motive`, …) came back with the full 4-level ladder plus a 5th "real
+  life" example. That's harmless extra content, and a strict count would have paid to redo them.
 
 ---
 

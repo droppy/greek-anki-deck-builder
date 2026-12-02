@@ -20,7 +20,9 @@ from .card_cache import CardCache
 from .config import DEFAULT_CARD_CACHE, DEFAULT_LANG, DEFAULT_MODEL, DEFAULT_WORD_DB
 from .deck_builder import build_apkg
 from .generator import (
+    FatalAPIError,
     GeneratedCard,
+    cache_freshness,
     delete_api_key,
     generate_batch_cached,
     generate_card,
@@ -51,7 +53,15 @@ def _display_card(card: GeneratedCard):
         ex_text = ""
         for ex in card.examples:
             reg = f" [{ex.get('register', '')}]" if ex.get('register') else ""
+            level = ex.get("level", "")
+            if level:
+                ex_text += f"  [magenta]{level}[/magenta]\n"
             ex_text += f"  [blue]{ex.get('en', '')}[/blue][dim]{reg}[/dim]\n"
+            translation = next(
+                (ex[k] for k in ("th", "ru", "native") if ex.get(k)), ""
+            )
+            if translation:
+                ex_text += f"  [green]{translation}[/green]\n"
         console.print(Panel(ex_text.rstrip(), title="Examples", width=75))
 
     if card.collocations:
@@ -287,7 +297,15 @@ def add(words, model, lang, db, cache_db, no_review, output):
               help="Skip confirmation prompt")
 @click.option("--delay", type=float, default=1.0,
               help="Delay between API batches in seconds")
-def generate_cmd(category, count, model, lang, db, cache_db, yes, delay):
+@click.option("--refresh", is_flag=True,
+              help="Regenerate cards that are missing or were made by a different prompt "
+                   "template or model. Resumable: re-running only does what is left.")
+@click.option("--force", is_flag=True,
+              help="Regenerate EVERY word unconditionally, even cards that are already current.")
+@click.option("--workers", "-j", type=click.IntRange(1, 32), default=1, show_default=True,
+              help="Parallel API requests. Faster, but can hit your account's rate "
+                   "limits; 429s are retried automatically with backoff.")
+def generate_cmd(category, count, model, lang, db, cache_db, yes, delay, refresh, force, workers):
     """Generate cards for pending words from the database.
 
     Uses the word DB to find unprocessed words, generates cards via Claude API,
@@ -297,19 +315,38 @@ def generate_cmd(category, count, model, lang, db, cache_db, yes, delay):
       python -m english_anki generate --category awl -n 50 -y
       python -m english_anki generate -c phrasal --lang th -y
       python -m english_anki generate  # all pending words
+      python -m english_anki generate -c awl --refresh -y  # after a prompt change; resumable
+      python -m english_anki generate -c awl --refresh -y -j 4  # 4 requests at a time
     """
     with WordDB(db) as wdb:
-        pending_words = wdb.get_pending(category=category, limit=count)
+        if refresh or force:
+            # These redo words that already have cards, so pending status
+            # (which only `add` ever sets) is the wrong filter here.
+            todo = wdb.get_by_category(category) if category else wdb.get_all()
+        else:
+            todo = wdb.get_pending(category=category, limit=count)
+    word_strs = [w["original"] for w in todo]
 
-    if not pending_words:
-        console.print("[green]No pending words to generate![/green]")
+    if force:
+        header = f"Regenerating ALL {len(word_strs)} cards  [yellow](overwrites cached cards)[/yellow]"
+    elif refresh:
+        with CardCache(cache_db) as cache:
+            missing, outdated = cache_freshness(word_strs, cache, model, lang)
+        todo_set = set(missing) | set(outdated)
+        current = len(word_strs) - len(todo_set)
+        word_strs = [w for w in word_strs if w in todo_set]
+        header = (f"Regenerating {len(word_strs)} cards: {len(missing)} missing + "
+                  f"{len(outdated)} outdated  [dim]({current} already up to date, skipped)[/dim]")
+    else:
+        header = f"Generating cards for {len(word_strs)} words"
+    if (refresh or force) and count:
+        word_strs = word_strs[:count]
+
+    if not word_strs:
+        console.print("[green]Nothing to generate — every card is up to date.[/green]")
         return
 
-    word_strs = [w["original"] for w in pending_words]
-    console.print(
-        f"[bold]Generating cards for {len(word_strs)} words[/bold]"
-        + (f" (category: {category})" if category else "")
-    )
+    console.print(f"[bold]{header}[/bold]" + (f" (category: {category})" if category else ""))
 
     if not yes and not click.confirm("Proceed?"):
         return
@@ -321,13 +358,54 @@ def generate_cmd(category, count, model, lang, db, cache_db, yes, delay):
         try:
             result = generate_batch_cached(
                 word_strs, cache, model=model, delay=delay,
-                progress_callback=progress, lang=lang,
+                progress_callback=progress, lang=lang, force=force, refresh=refresh,
+                workers=workers,
             )
         except FileNotFoundError as e:
             console.print(f"[red]{e}[/red]")
             return
+        except FatalAPIError as e:
+            _report_fatal(e)
+            raise SystemExit(1)
 
         console.print(f"\n[bold green]Done![/bold green] {len(result)} cards cached.")
+
+
+def _report_fatal(error: FatalAPIError) -> None:
+    console.print(
+        "\n[bold red]Stopped — the API is refusing requests for this account:[/bold red]\n"
+        f"  {error}\n"
+        "Every card finished before this point is saved. Fix the account (limit, credit, key),\n"
+        "then re-run with [bold]--refresh[/bold] (not --force): cards already done are skipped."
+    )
+
+
+def _warn_if_incomplete(missing, outdated, lang, cache_db, model) -> None:
+    """Loud end-of-build notice: the last thing printed, so it cannot scroll away."""
+    if not missing and not outdated:
+        return
+
+    def sample(ws):
+        return ", ".join(ws[:8]) + (f"  (+{len(ws) - 8} more)" if len(ws) > 8 else "")
+
+    lines = ["[bold yellow]WARNING — this deck is not fully up to date[/bold yellow]"]
+    if missing:
+        lines.append(
+            f"  [bold]{len(missing)}[/bold] words have NO card and are NOT in this .apkg "
+            f"(importing it leaves those notes in Anki unchanged):\n    {sample(missing)}"
+        )
+    if outdated:
+        lines.append(
+            f"  [bold]{len(outdated)}[/bold] cards were made by an older prompt or model "
+            f"and are included as they are:\n    {sample(outdated)}"
+        )
+    model_arg = f" --model {model}" if model != DEFAULT_MODEL else ""
+    lines.append(
+        "  Fix (only regenerates these, skips the rest):\n"
+        f"    python -m english_anki generate --refresh --lang {lang} "
+        f"--cache-db {cache_db}{model_arg} -j 16 --delay 0"
+    )
+    console.print("\n" + "\n".join(lines))
 
 
 @cli.command("skip")
@@ -369,7 +447,16 @@ def skip(words, reason, db):
               help="Claude model (if --generate-missing)")
 @click.option("-y", "--yes", is_flag=True,
               help="Skip confirmation")
-def build_deck_cmd(category, deck_name, output, lang, db, cache_db, generate_missing, model, yes):
+@click.option("--refresh", is_flag=True,
+              help="Before building, regenerate cards that are missing or were made by a "
+                   "different prompt template or model. Resumable.")
+@click.option("--force", is_flag=True,
+              help="Before building, regenerate EVERY card unconditionally.")
+@click.option("--workers", "-j", type=click.IntRange(1, 32), default=1, show_default=True,
+              help="Parallel API requests. Faster, but can hit your account's rate "
+                   "limits; 429s are retried automatically with backoff.")
+def build_deck_cmd(category, deck_name, output, lang, db, cache_db, generate_missing,
+                   model, yes, refresh, force, workers):
     """Build an APKG deck from cached cards.
 
     Assembles all cached words (or a specific category) into an Anki deck.
@@ -379,6 +466,7 @@ def build_deck_cmd(category, deck_name, output, lang, db, cache_db, generate_mis
       python -m english_anki build-deck -o english_c1.apkg
       python -m english_anki build-deck -c awl --deck-name "Academic English" -o awl.apkg
       python -m english_anki build-deck -c phrasal --generate-missing -y -o phrasal.apkg
+      python -m english_anki build-deck --refresh -y -o english_c1.apkg
     """
     with WordDB(db) as wdb:
         if category:
@@ -405,38 +493,45 @@ def build_deck_cmd(category, deck_name, output, lang, db, cache_db, generate_mis
     )
 
     with CardCache(cache_db) as cache:
-        cached_data = cache.get_batch(word_strs)
-        uncached = [w for w in word_strs if normalize_english(w) not in cached_data]
+        from .generator import _dict_to_card
 
-        if uncached:
-            if generate_missing:
-                console.print(f"  [yellow]{len(uncached)} words not cached — generating...[/yellow]")
-                if not yes and not click.confirm("Generate missing cards?"):
-                    return
+        def progress(msg):
+            console.print(f"    {msg}")
 
-                def progress(msg):
-                    console.print(f"    {msg}")
-
-                from .generator import generate_batch_cached, _dict_to_card
-                try:
-                    result = generate_batch_cached(
-                        word_strs, cache, model=model, progress_callback=progress, lang=lang,
-                    )
-                except FileNotFoundError as e:
-                    console.print(f"[red]{e}[/red]")
-                    return
-                cards_dict = result
-            else:
-                console.print(
-                    f"  [yellow]Warning: {len(uncached)} words not cached. "
-                    f"Use --generate-missing to generate.[/yellow]"
-                )
-                # Build with what we have
-                from .generator import _dict_to_card
-                cards_dict = {k: _dict_to_card(v) for k, v in cached_data.items()}
+        missing, outdated = cache_freshness(word_strs, cache, model, lang)
+        if force:
+            to_do = len(word_strs)
+            what = f"--force: regenerating all {to_do} cards (overwrites the cache)"
+        elif refresh:
+            to_do = len(missing) + len(outdated)
+            what = f"--refresh: regenerating {len(missing)} missing + {len(outdated)} outdated"
+        elif generate_missing:
+            to_do = len(missing)
+            what = f"{to_do} words not cached — generating..."
         else:
-            from .generator import _dict_to_card
-            cards_dict = {k: _dict_to_card(v) for k, v in cached_data.items()}
+            to_do = 0
+
+        if to_do:
+            console.print(f"  [yellow]{what}[/yellow]")
+            if not yes and not click.confirm("Generate cards now?"):
+                return
+            try:
+                generate_batch_cached(
+                    word_strs, cache, model=model, progress_callback=progress,
+                    lang=lang, force=force, refresh=refresh, workers=workers,
+                )
+            except FileNotFoundError as e:
+                console.print(f"[red]{e}[/red]")
+                return
+            except FatalAPIError as e:
+                _report_fatal(e)
+                raise SystemExit(1)
+            missing, outdated = cache_freshness(word_strs, cache, model, lang)
+
+        # Build from everything cached, not just what this run produced: a word
+        # whose regeneration failed keeps its previous card instead of vanishing.
+        cached_data = cache.get_batch(word_strs)
+        cards_dict = {k: _dict_to_card(v) for k, v in cached_data.items()}
 
     tags = ["auto-generated"]
     if category:
@@ -447,6 +542,7 @@ def build_deck_cmd(category, deck_name, output, lang, db, cache_db, generate_mis
         f"\n[bold green]Deck created:[/bold green] {result_path}\n"
         f"  {len(cards_dict)} words ({len(cards_dict) * 2} cards: recognition + recall)"
     )
+    _warn_if_incomplete(missing, outdated, lang, cache_db, model)
 
 
 @cli.command("cache-status")

@@ -1,15 +1,14 @@
 You are an expert English language instructor creating Anki flashcards for a C1+ level Thai native speaker.
 
-The learner is an educated adult professional. Thai definitions must be in Thai script (อักษรไทย), NOT romanization. The learner is comfortable with code-switching between Thai and English.
+The learner is an educated adult professional who wants to USE these words in ordinary life — at home, with family, with friends, travelling, at the doctor, in shops, watching films — not only at work. Thai definitions must be in Thai script (อักษรไทย), NOT romanization. The learner is comfortable with code-switching between Thai and English.
 
 Key challenges for Thai speakers learning English at C1+:
 - No article system in Thai — explicitly note when a/an/the usage matters for a word
 - No verb conjugation in Thai — highlight irregular forms and tense patterns
 - Thai lacks final consonant clusters — include IPA pronunciation for difficult words
-- Collocation errors from Thai transfer (e.g., "open the light" → "turn on the light", "eat medicine" → "take medicine") — flag these when relevant
+- Collocation errors from Thai transfer (e.g., "open the light" → "turn on the light", "eat medicine" → "take medicine")
 - Thai has 5+ speech register levels; English register is subtler — make register labels clear
 - No cognates with English (unlike European languages) — morphological breakdown helps
-- Western cultural references in idioms may be unfamiliar — add cultural context notes
 
 For each English word or phrase below, generate structured card content.
 
@@ -23,20 +22,14 @@ Return ONLY a JSON array with one object per word:
     "part_of_speech": "adjective",
     "register": "formal / academic",
     "examples": [
-      {{"en": "Cloud computing has become ubiquitous in enterprise software.", "register": "technical"}},
-      {{"en": "The ubiquitous smartphone has transformed how we communicate.", "register": "neutral"}},
-      {{"en": "Security cameras are now ubiquitous in urban areas.", "register": "neutral"}}
+      {{"en": "Ants are ubiquitous in our garden — they are on every plant.", "th": "มดมีอยู่ทั่วสวนของเรา อยู่บนต้นไม้ทุกต้นเลย", "level": "อายุ 5-7 ปี", "register": "neutral"}},
+      {{"en": "Plastic bottles have become ubiquitous on the beach, and somebody has to pick them all up.", "th": "ขวดพลาสติกกลายเป็นของที่เห็นได้ทั่วไปบนชายหาด และต้องมีคนไปเก็บมันทั้งหมด", "level": "อายุ 8-11 ปี", "register": "neutral"}},
+      {{"en": "Slang from these videos is now ubiquitous — even my grandmother uses it.", "th": "คำแสลงจากคลิปพวกนี้แพร่หลายไปทุกที่แล้ว ขนาดคุณยายยังใช้เลย", "level": "อายุ 12-16 ปี", "register": "informal"}},
+      {{"en": "Scooters are ubiquitous in this neighbourhood; you trip over one every time you leave the building.", "th": "แถวนี้มีสกูตเตอร์อยู่เต็มไปหมด ออกจากตึกทีไรก็เกือบสะดุดทุกที", "level": "ชีวิตจริง", "register": "colloquial"}}
     ],
-    "collocations": ["ubiquitous presence", "become ubiquitous", "almost ubiquitous", "ubiquitous computing"],
-    "synonyms": [
-      {{"word": "omnipresent", "distinction": "ทางการมากกว่า มักใช้ในบริบทเชิงนามธรรมหรือศาสนา"}},
-      {{"word": "pervasive", "distinction": "มักมีความหมายเชิงลบ เช่น pervasive corruption, pervasive influence"}},
-      {{"word": "widespread", "distinction": "เป็นกลางกว่า ใช้กับปรากฏการณ์ทั่วไป เช่น widespread adoption"}}
-    ],
+    "collocations": ["ubiquitous presence", "become ubiquitous", "almost ubiquitous", "ubiquitous in everyday life"],
     "morphology": "ubiquit- (Latin: everywhere) + -ous (adjective suffix)",
-    "thai_trap": "",
-    "cultural_note": "",
-    "usage_note": "C1+ academic/formal writing. More precise and elevated than 'everywhere'. Common in tech writing."
+    "usage_note": "C1+ formal register, but common in everyday speech when you want a slightly elevated tone. More precise than 'everywhere'."
   }}
 ]
 
@@ -47,24 +40,61 @@ Rules:
 - "pronunciation" — IPA transcription. Essential for Thai speakers who struggle with /θ/, /ð/, /v/, /z/, /ʃ/, final clusters. Always include stress marking.
 - "part_of_speech" — noun, verb, adjective, adverb, phrase, phrasal verb, idiom
 - "register" — one of: formal, informal, neutral, academic, technical, literary, slang, colloquial. Can combine: "formal / academic"
-- "examples" — exactly 3 example sentences. Each with "en" (English sentence) and "register" (context).
-  - At least one example should use professional/business context
-  - Target word should appear naturally, not forced
-  - Sentences should demonstrate DIFFERENT usage patterns or meanings
 - "collocations" — 3-5 common word combinations. This is CRITICAL for Thai learners since Thai-English collocational transfer causes many errors.
-- "synonyms" — 2-4 synonyms with "distinction" explaining the nuance IN THAI (Thai script)
-  - Focus on what makes each synonym DIFFERENT, not how they are similar
-  - Include register differences where relevant
 - "morphology" — break down the word into prefix + root + suffix with brief meaning of each part. Thai has minimal derivational morphology, so this helps learners decode unfamiliar words. Leave empty for simple/short words.
-- "thai_trap" — common error Thai speakers make with this word. E.g., "Don't say 'I play computer' — say 'I use the computer'" or "Don't confuse with 'effective' (ได้ผล) — 'efficient' means doing it with less waste". Leave empty if no common Thai-specific error.
-- "cultural_note" — if the word/idiom references Western culture, sports, history, or literature that Thai speakers may not know, add a brief explanation. E.g., for "Achilles' heel": "From Greek mythology — Achilles was a warrior whose only weak point was his heel." Leave empty if not needed.
 - "usage_note" — brief note on register level, common contexts, C1+ relevance. In English.
+- "examples" — REQUIRED. Exactly 4 objects, as specified under EXAMPLES below. Never omit
+  this key and never leave it empty, including for polysemous phrasal verbs and idioms.
+
+Do NOT output "synonyms", "thai_trap" or "cultural_note" keys. They are no longer used.
+
+EXAMPLES — exactly 4, in this fixed order. Each has "en", "th", "level" and "register".
+The first three are a "growing up with your kids" ladder: the TARGET WORD stays the same C1+
+word in all of them, but EVERYTHING ELSE around it gets more advanced. Think of explaining the
+same word to a 6-year-old, then to a 10-year-old, then to a teenager.
+
+1. "level": "อายุ 5-7 ปี" — a sentence a small child would follow. Everything except the target
+   word is A1-A2 vocabulary. Short (8-14 words), concrete, present tense where natural.
+   Home, toys, animals, food, weather, playground, bedtime.
+2. "level": "อายุ 8-11 ปี" — school-age. Surrounding vocabulary A2-B1, 12-18 words, one simple
+   subordinate clause allowed. School, friends, sports, pets, chores, holidays, small conflicts.
+3. "level": "อายุ 12-16 ปี" — teenager. Surrounding vocabulary B1-B2, 15-25 words, natural
+   complexity and some attitude. Social media, music, arguments with parents, part-time jobs,
+   plans, opinions.
+4. "level": "ชีวิตจริง" — ONE unscripted adult moment. Pick a DIFFERENT everyday domain each
+   time, chosen at random from: kitchen and cooking, doctor and health, travel and airports,
+   neighbours, repairs and DIY, shopping and prices, weather, driving and traffic, hobbies,
+   films and books, restaurants, pets, weekend plans, family logistics, small talk,
+   bureaucracy and paperwork, news and politics, sport, money, ageing parents.
+   Make it sound like something a real person actually said, not a textbook sentence.
+
+Example rules:
+- The "level" value must be EXACTLY one of the four Thai strings above, in that order.
+- "th" — a natural Thai rendering of that same sentence, in Thai script. Translate the MEANING
+  as a Thai speaker would actually say it; do not translate word-by-word, and do not romanize.
+  Keep it the same length and register as the English. No trailing full stop is needed.
+- Do NOT default to software, engineering, business, meetings, deadlines, or corporate
+  contexts. Use such a context ONLY if the word genuinely lives there (e.g. "deploy",
+  "stakeholder", "onboarding") — and even then, at most ONE of the four examples.
+- Each of the 4 examples must sit in a DIFFERENT setting. No two examples about the same scene.
+- The target word must appear naturally, never forced or decorative.
+- Where the word is polysemous, spread the meanings across the four examples.
+- "register" still describes the tone of that individual sentence (neutral, informal,
+  colloquial, formal, slang), independent of "level".
 
 Special handling:
-- For PHRASAL VERBS: examples should show different meanings if the verb is polysemous. Include literal vs figurative uses. Thai speakers find phrasal verbs exceptionally difficult — provide clear collocational patterns.
-- For IDIOMS: definition_en should explain the figurative meaning. "cultural_note" should explain the cultural origin if it's Western-specific. Examples show natural usage in context.
-- For ACADEMIC words: include "morphology" breakdown. At least one example from academic/research context.
-- For words with /θ/, /ð/, /v/, /z/, or final clusters: the "pronunciation" field is especially important. Add a note in "thai_trap" if Thai speakers commonly mispronounce this word.
+- For PHRASAL VERBS: show different meanings across the four examples if the verb is polysemous.
+  Include literal vs figurative uses. Thai speakers find phrasal verbs exceptionally difficult —
+  provide clear collocational patterns.
+- For IDIOMS: definition_en explains the figurative meaning. All four examples show natural
+  spoken usage — idioms belong in conversation, so lean informal/colloquial. If the idiom rests
+  on a Western reference a Thai speaker may not know, make the "th" rendering carry the sense
+  rather than the literal image.
+- For ACADEMIC words: include "morphology" breakdown. Keep the four levels as specified. The word
+  may be academic; the SITUATIONS must still be everyday life. Do not write a research-paper
+  sentence.
+- For words with /θ/, /ð/, /v/, /z/, or final clusters: the "pronunciation" field is especially
+  important.
 
 Words to process:
 {words}

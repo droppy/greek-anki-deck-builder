@@ -152,7 +152,7 @@ def build_apkg(
     base_tags = tags or []
     media_files = []
 
-    for word in words:
+    for position, word in enumerate(words, start=1):
         cached = cached_data.get(word.key)
         note_data, image_file = build_note_data(word, cached, rendered)
 
@@ -169,6 +169,10 @@ def build_apkg(
                     note_data["mnemonic"], note_data["visual"]],
             tags=card_tags,
             guid=genanki.guid_for(word.key, deck_name),
+            # Explicit new-card position. Without it genanki writes due=0 for every
+            # card, and Anki's new-queue gather falls back to the template ordinal --
+            # every Recognition card is queued before any Recall card.
+            due=position,
         )
         deck.add_note(note)
 
