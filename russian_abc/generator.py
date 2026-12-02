@@ -1,14 +1,22 @@
 """Claude API for mnemonics + OpenAI DALL-E for image generation."""
 import json
-import os
-import re
 import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
-import keyring
 from anthropic import Anthropic
 
+from anki_common.auth import (
+    KEYRING_SERVICE,
+    KEYRING_USERNAME,
+    delete_api_key,
+    delete_openai_key,
+    get_api_key,
+    get_openai_key,
+    store_api_key,
+    store_openai_key,
+)
+from anki_common.json_utils import extract_json as _extract_json
 from .cache import AbcCache
 from .config import (
     DALLE_MODEL,
@@ -20,9 +28,6 @@ from .config import (
 )
 from .letters import RussianLetter
 
-KEYRING_SERVICE = "greek-anki"
-KEYRING_USERNAME = "anthropic-api-key"
-
 # Batch size for mnemonic generation
 BATCH_SIZE = 11  # ~11 letters per batch = 3 batches for full alphabet
 
@@ -31,78 +36,6 @@ GENDER_DESCRIPTIONS = {
     "girl": "girl",
     "neutral": "child",
 }
-
-
-# ── API key management ──────────────────────────────────────────────
-
-def get_api_key() -> Optional[str]:
-    """Resolve Anthropic API key: keyring first, then env var."""
-    key = keyring.get_password(KEYRING_SERVICE, KEYRING_USERNAME)
-    if key:
-        return key
-    return os.environ.get("ANTHROPIC_API_KEY")
-
-
-def store_api_key(key: str) -> None:
-    keyring.set_password(KEYRING_SERVICE, KEYRING_USERNAME, key)
-
-
-def delete_api_key() -> None:
-    try:
-        keyring.delete_password(KEYRING_SERVICE, KEYRING_USERNAME)
-    except keyring.errors.PasswordDeleteError:
-        pass
-
-
-def get_openai_key() -> Optional[str]:
-    """Resolve OpenAI API key: keyring first, then env var."""
-    key = keyring.get_password("russian-abc", "openai-api-key")
-    if key:
-        return key
-    return os.environ.get("OPENAI_API_KEY")
-
-
-def store_openai_key(key: str) -> None:
-    keyring.set_password("russian-abc", "openai-api-key", key)
-
-
-def delete_openai_key() -> None:
-    try:
-        keyring.delete_password("russian-abc", "openai-api-key")
-    except keyring.errors.PasswordDeleteError:
-        pass
-
-
-# ── JSON extraction ────────────────────────────────────────────────
-
-_JSON_FENCE_RE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
-
-
-def _extract_json(text: str) -> object:
-    """Extract JSON from Claude's response."""
-    m = _JSON_FENCE_RE.search(text)
-    if m:
-        try:
-            return json.loads(m.group(1))
-        except json.JSONDecodeError:
-            pass
-
-    for open_ch, close_ch in [("[", "]"), ("{", "}")]:
-        start = text.find(open_ch)
-        if start != -1:
-            depth = 0
-            for i in range(start, len(text)):
-                if text[i] == open_ch:
-                    depth += 1
-                elif text[i] == close_ch:
-                    depth -= 1
-                    if depth == 0:
-                        try:
-                            return json.loads(text[start : i + 1])
-                        except json.JSONDecodeError:
-                            break
-
-    raise ValueError(f"Could not extract JSON from response:\n{text[:500]}")
 
 
 def _load_template(path: Path) -> str:

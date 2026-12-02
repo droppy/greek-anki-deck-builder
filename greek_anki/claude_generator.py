@@ -1,38 +1,19 @@
 """Claude API card generation."""
 import html
 import json
-import os
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-import keyring
 from anthropic import Anthropic
 
+from anki_common.auth import (
+    KEYRING_SERVICE,
+    KEYRING_USERNAME,
+    delete_api_key,
+    get_api_key,
+    store_api_key,
+)
 from .config import DEFAULT_MODEL, PROMPT_TEMPLATE_PATH
-
-KEYRING_SERVICE = "greek-anki"
-KEYRING_USERNAME = "anthropic-api-key"
-
-
-def get_api_key() -> Optional[str]:
-    """Resolve API key: keyring first, then env var."""
-    key = keyring.get_password(KEYRING_SERVICE, KEYRING_USERNAME)
-    if key:
-        return key
-    return os.environ.get("ANTHROPIC_API_KEY")
-
-
-def store_api_key(key: str) -> None:
-    """Store API key in the OS credential store."""
-    keyring.set_password(KEYRING_SERVICE, KEYRING_USERNAME, key)
-
-
-def delete_api_key() -> None:
-    """Remove API key from the OS credential store."""
-    try:
-        keyring.delete_password(KEYRING_SERVICE, KEYRING_USERNAME)
-    except keyring.errors.PasswordDeleteError:
-        pass
 
 
 @dataclass

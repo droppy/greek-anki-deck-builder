@@ -1,13 +1,18 @@
 """Claude API integration for math hint generation."""
 import json
-import os
-import re
 import time
 from typing import Dict, List, Optional
 
-import keyring
 from anthropic import Anthropic
 
+from anki_common.auth import (
+    KEYRING_SERVICE,
+    KEYRING_USERNAME,
+    delete_api_key,
+    get_api_key,
+    store_api_key,
+)
+from anki_common.json_utils import extract_json as _extract_json
 from .cache import MathCardCache
 from .config import (
     DEFAULT_MODEL,
@@ -19,64 +24,8 @@ from .config import (
 )
 from .problems import MathProblem
 
-KEYRING_SERVICE = "greek-anki"
-KEYRING_USERNAME = "anthropic-api-key"
-
 # Batch size for API calls
 BATCH_SIZE = 20
-
-
-def get_api_key() -> Optional[str]:
-    """Resolve API key: keyring first, then env var."""
-    key = keyring.get_password(KEYRING_SERVICE, KEYRING_USERNAME)
-    if key:
-        return key
-    return os.environ.get("ANTHROPIC_API_KEY")
-
-
-def store_api_key(key: str) -> None:
-    """Store API key in the OS credential store."""
-    keyring.set_password(KEYRING_SERVICE, KEYRING_USERNAME, key)
-
-
-def delete_api_key() -> None:
-    """Remove API key from the OS credential store."""
-    try:
-        keyring.delete_password(KEYRING_SERVICE, KEYRING_USERNAME)
-    except keyring.errors.PasswordDeleteError:
-        pass
-
-
-_JSON_FENCE_RE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
-
-
-def _extract_json(text: str) -> object:
-    """Extract JSON (array or object) from Claude's response."""
-    # 1. Try fenced code block
-    m = _JSON_FENCE_RE.search(text)
-    if m:
-        try:
-            return json.loads(m.group(1))
-        except json.JSONDecodeError:
-            pass
-
-    # 2. Find outermost [ ... ] or { ... }
-    for open_ch, close_ch in [("[", "]"), ("{", "}")]:
-        start = text.find(open_ch)
-        if start != -1:
-            depth = 0
-            for i in range(start, len(text)):
-                if text[i] == open_ch:
-                    depth += 1
-                elif text[i] == close_ch:
-                    depth -= 1
-                    if depth == 0:
-                        try:
-                            return json.loads(text[start : i + 1])
-                        except json.JSONDecodeError:
-                            break
-
-    raise ValueError(f"Could not extract JSON from response:\n{text[:500]}")
 
 
 def _load_template(path) -> str:

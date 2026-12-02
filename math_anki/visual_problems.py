@@ -234,7 +234,7 @@ def _gen_shapes(shapes=None) -> List[VisualProblem]:
         problems.append(VisualProblem(
             kind="shape",
             key=f"shape:{name}:name",
-            image_key=f"shape_{name}_name",
+            image_key=f"shape_{name}",
             svg=svg,
             question="What shape is this?",
             answer_label=name,
@@ -245,7 +245,7 @@ def _gen_shapes(shapes=None) -> List[VisualProblem]:
             problems.append(VisualProblem(
                 kind="shape",
                 key=f"shape:{name}:sides",
-                image_key=f"shape_{name}_sides",
+                image_key=f"shape_{name}",
                 svg=svg,
                 question="How many sides does this shape have?",
                 answer_label=str(sides),

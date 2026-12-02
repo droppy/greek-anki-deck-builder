@@ -1,25 +1,17 @@
 """Assemble English C1+ cards into an Anki APKG deck."""
-import hashlib
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
 import genanki
 
+from anki_common.anki_ids import deck_id_from_name, model_id_from_name as _model_id_from_name
 from .config import (
     CARD1_AFMT, CARD1_QFMT, CARD2_AFMT, CARD2_QFMT,
     CARD_CSS, FIELDS,
 )
 from .generator import GeneratedCard
 from .normalizer import normalize_english
-
-
-def deck_id_from_name(name: str) -> int:
-    return int(hashlib.sha256(name.encode()).hexdigest()[:12], 16)
-
-
-def _model_id_from_name(name: str) -> int:
-    return int(hashlib.sha256(f"model:{name}".encode()).hexdigest()[:12], 16)
 
 
 LANG_NAMES = {

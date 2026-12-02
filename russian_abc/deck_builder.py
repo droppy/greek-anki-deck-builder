@@ -1,5 +1,4 @@
 """Assemble Russian alphabet cards into an Anki APKG deck with images."""
-import hashlib
 import html
 from datetime import datetime
 from pathlib import Path
@@ -7,19 +6,9 @@ from typing import Dict, List, Optional
 
 import genanki
 
+from anki_common.anki_ids import deck_id_from_name, model_id_from_name as _model_id_from_name
 from .config import CARD_AFMT, CARD_CSS, CARD_QFMT, DEFAULT_IMAGE_DIR, FIELDS, LETTER_TYPE_COLORS
 from .letters import LETTER_GROUPS, RussianLetter
-
-
-def deck_id_from_name(name: str) -> int:
-    """Generate a stable deck ID from a name."""
-    h = int(hashlib.sha256(name.encode()).hexdigest()[:12], 16)
-    return h
-
-
-def _model_id_from_name(name: str) -> int:
-    h = int(hashlib.sha256(f"model:{name}".encode()).hexdigest()[:12], 16)
-    return h
 
 
 def get_abc_model(deck_name: str = "Russian ABC") -> genanki.Model:

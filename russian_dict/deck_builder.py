@@ -32,12 +32,7 @@ def _safe_image_key(word_key: str) -> str:
     return f"word_{safe}"
 
 
-def deck_id_from_name(name: str) -> int:
-    return int(hashlib.sha256(name.encode()).hexdigest()[:12], 16)
-
-
-def _model_id_from_name(name: str) -> int:
-    return int(hashlib.sha256(f"model:{name}".encode()).hexdigest()[:12], 16)
+from anki_common.anki_ids import deck_id_from_name, model_id_from_name as _model_id_from_name
 
 
 def get_dict_model(deck_name: str = "Russian Words") -> genanki.Model:
@@ -63,7 +58,7 @@ def get_dict_model(deck_name: str = "Russian Words") -> genanki.Model:
 
 def _render_svgs(words, cached_data, image_dir, progress_callback=None):
     """Render SVGs to PNGs. Returns {img_key: Path}."""
-    from russian_abc.svg_renderer import render_svgs_batch
+    from anki_common.svg_renderer import render_svgs_batch
 
     items = []
     for w in words:
@@ -164,7 +159,7 @@ def build_apkg(
 
     audio_files: Dict[str, Path] = {}
     if with_audio:
-        from russian_abc.tts import generate_tts_batch
+        from anki_common.tts import generate_tts_batch
 
         tts_items = [
             {"key": _safe_image_key(w.key), "text": w.russian}

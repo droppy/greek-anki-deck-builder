@@ -1,11 +1,11 @@
 """Assemble math problems + cached hints into an Anki APKG deck."""
-import hashlib
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, List, Optional
 
 import genanki
 
+from anki_common.anki_ids import deck_id_from_name, model_id_from_name as _model_id_from_name
 from .config import (
     CARD_AFMT,
     CARD_AFMT_TYPEIN,
@@ -15,18 +15,6 @@ from .config import (
     DEFAULT_IMAGE_DIR,
     FIELDS,
 )
-
-
-def deck_id_from_name(name: str) -> int:
-    """Generate a stable deck ID from a name."""
-    h = int(hashlib.sha256(name.encode()).hexdigest()[:12], 16)
-    return h
-
-
-def _model_id_from_name(name: str) -> int:
-    """Generate a stable model ID from a name."""
-    h = int(hashlib.sha256(f"model:{name}".encode()).hexdigest()[:12], 16)
-    return h
 
 
 def get_math_model(deck_name: str = "Kids Math", type_in: bool = False) -> genanki.Model:
@@ -73,7 +61,7 @@ def _render_svgs(problems, image_dir, progress_callback=None) -> Dict[str, Path]
     if not items:
         return {}
 
-    from russian_abc.svg_renderer import render_svgs_batch
+    from anki_common.svg_renderer import render_svgs_batch
 
     if progress_callback:
         progress_callback(f"Rendering {len(items)} visual illustrations to PNG...")

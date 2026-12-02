@@ -1,55 +1,20 @@
 """Claude API for Russian vocabulary card generation."""
 import json
-import os
-import re
 import time
 from pathlib import Path
 from typing import Dict, List, Optional
 
-import keyring
 from anthropic import Anthropic
 
+from anki_common.auth import KEYRING_SERVICE, KEYRING_USERNAME, get_api_key
+from anki_common.json_utils import extract_json as _extract_json
 from .cache import DictCache
 from .config import DEFAULT_MODEL, WORD_PROMPT_PATH
 from .grammar_presets import GRAMMAR_PRESETS
 from .vocabulary import RussianWord
 
-KEYRING_SERVICE = "greek-anki"
-KEYRING_USERNAME = "anthropic-api-key"
 BATCH_SIZE = 12
-
 GENDER_DESCRIPTIONS = {"boy": "boy", "girl": "girl", "neutral": "child"}
-
-_JSON_FENCE_RE = re.compile(r"```(?:json)?\s*\n(.*?)```", re.DOTALL)
-
-
-def get_api_key() -> Optional[str]:
-    key = keyring.get_password(KEYRING_SERVICE, KEYRING_USERNAME)
-    return key or os.environ.get("ANTHROPIC_API_KEY")
-
-
-def _extract_json(text: str) -> object:
-    m = _JSON_FENCE_RE.search(text)
-    if m:
-        try:
-            return json.loads(m.group(1))
-        except json.JSONDecodeError:
-            pass
-    for open_ch, close_ch in [("[", "]"), ("{", "}")]:
-        start = text.find(open_ch)
-        if start != -1:
-            depth = 0
-            for i in range(start, len(text)):
-                if text[i] == open_ch:
-                    depth += 1
-                elif text[i] == close_ch:
-                    depth -= 1
-                    if depth == 0:
-                        try:
-                            return json.loads(text[start:i + 1])
-                        except json.JSONDecodeError:
-                            break
-    raise ValueError(f"Could not extract JSON:\n{text[:500]}")
 
 
 def _load_template(path: Path) -> str:

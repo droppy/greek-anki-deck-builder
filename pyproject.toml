@@ -31,4 +31,4 @@ russian-dict = "russian_dict.cli:cli"
 english-anki = "english_anki.cli:cli"
 
 [tool.setuptools.packages.find]
-include = ["greek_anki*", "math_anki*", "russian_abc*", "russian_dict*", "english_anki*"]
+include = ["anki_common*", "greek_anki*", "math_anki*", "russian_abc*", "russian_dict*", "english_anki*"]
