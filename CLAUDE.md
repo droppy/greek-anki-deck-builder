@@ -280,7 +280,7 @@ pytest tests/ -q             # deterministic problem-generation tests (no API)
 - Letter-type-specific card backgrounds: warm gradient for vowels, cool for consonants, neutral for signs
 - "Tricky friends" concept for letters that look like English but sound different (В=V, Н=N, Р=R, С=S)
 - OpenAI API key stored separately in keyring (service: `russian-abc`, username: `openai-api-key`)
-- `openai` is an optional dependency: `pip install -e ".[images]"`
+- `openai` is an optional dependency: `pip install -e ".[dalle]"`
 
 ### Russian ABC Commands
 

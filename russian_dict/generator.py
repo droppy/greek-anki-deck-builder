@@ -97,23 +97,22 @@ def generate_words_batch(
     return results
 
 
-def generate_words(
+def sync_grammar_presets(
     words: List[RussianWord],
     age: int,
     gender: str,
     cache: DictCache,
-    model: str = DEFAULT_MODEL,
-    api_key: Optional[str] = None,
-    delay: float = 1.0,
+    cached: Dict[str, dict],
     progress_callback=None,
-) -> Dict[str, dict]:
-    cached = cache.get_batch([w.russian for w in words], age, gender)
-    uncached = [w for w in words if w.key not in cached]
+) -> None:
+    """Always sync hand-written grammar presets into cache (local & free).
 
-    # Grammar concept cards: hand-written content from GRAMMAR_PRESETS,
-    # no API call needed. Skip to ensure precise rule explanations + diagrams.
-    grammar_words = [w for w in uncached if w.pos == "grammar"]
-    for w in grammar_words:
+    Ensures edits to ``grammar_presets.py`` take effect on the next build
+    without needing to wipe the SQLite cache.
+    """
+    for w in words:
+        if w.pos != "grammar":
+            continue
         preset = GRAMMAR_PRESETS.get(w.key)
         if preset is None:
             if progress_callback:
@@ -130,10 +129,34 @@ def generate_words(
         )
         cached[w.key] = cache.get(w.key, age, gender)
 
+
+def generate_words(
+    words: List[RussianWord],
+    age: int,
+    gender: str,
+    cache: DictCache,
+    model: str = DEFAULT_MODEL,
+    api_key: Optional[str] = None,
+    delay: float = 1.0,
+    force: bool = False,
+    progress_callback=None,
+) -> Dict[str, dict]:
+    if force:
+        cached: Dict[str, dict] = {}
+        uncached = list(words)
+    else:
+        cached = cache.get_batch([w.russian for w in words], age, gender)
+        uncached = [w for w in words if w.key not in cached]
+
+    # Grammar concept cards: hand-written content from GRAMMAR_PRESETS, always synced.
+    sync_grammar_presets(words, age, gender, cache, cached, progress_callback=progress_callback)
     uncached = [w for w in uncached if w.pos != "grammar"]
 
     if progress_callback:
-        progress_callback(f"[dim]{len(cached)} cached, {len(uncached)} to generate via API[/dim]")
+        if force:
+            progress_callback(f"[dim]force refresh: regenerating {len(uncached)} words via API[/dim]")
+        else:
+            progress_callback(f"[dim]{len(cached)} cached, {len(uncached)} to generate via API[/dim]")
 
     for i in range(0, len(uncached), BATCH_SIZE):
         batch = uncached[i:i + BATCH_SIZE]
@@ -146,10 +169,15 @@ def generate_words(
         results = generate_words_batch(batch, age, gender, model=model, api_key=api_key)
 
         word_map = {w.russian.lower(): w for w in batch}
+        matched = set()
         for item in results:
-            word_str = item.get("word", "").lower()
+            word_str = (item.get("word") or "").strip().lower()
             w = word_map.get(word_str)
             if w is None:
+                if progress_callback:
+                    progress_callback(
+                        f"[yellow]Warning: unmatched word {word_str!r} in API response[/yellow]"
+                    )
                 continue
             cache.store(
                 word=w.russian, age=age, gender=gender,
@@ -161,6 +189,14 @@ def generate_words(
                 svg_content=item.get("svg") or "",
             )
             cached[w.key] = cache.get(w.key, age, gender)
+            matched.add(w.key)
+
+        missing_words = [w.russian for w in batch if w.key not in matched]
+        if missing_words and progress_callback:
+            progress_callback(
+                f"[yellow]Warning: {len(missing_words)} word(s) missing from API response: "
+                f"{', '.join(missing_words[:5])}[/yellow]"
+            )
 
         if i + BATCH_SIZE < len(uncached):
             time.sleep(delay)

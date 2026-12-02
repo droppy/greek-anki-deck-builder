@@ -107,16 +107,17 @@ def build_note_data(word: RussianWord, cached: Optional[dict],
             mnemonic_html = esc(mnemonic)
 
         # Image: DALL-E > rendered SVG
+        img_cls = ' class="grammar-visual"' if word.pos == "grammar" else ""
         if cached.get("image_path") and Path(cached["image_path"]).exists():
             p = Path(cached["image_path"])
-            visual_html = f'<img src="{esc(p.name)}">'
+            visual_html = f'<img{img_cls} src="{esc(p.name)}">'
             image_file = p
 
         img_key = _safe_image_key(word.key)
         if not visual_html and rendered_images and img_key in rendered_images:
             p = rendered_images[img_key]
             if p.exists():
-                visual_html = f'<img src="{esc(p.name)}">'
+                visual_html = f'<img{img_cls} src="{esc(p.name)}">'
                 image_file = p
     else:
         translation_html = esc(word.english)

@@ -87,8 +87,11 @@ def build_note_data(
     """
     esc = html.escape
 
-    # Letter field: large uppercase + lowercase
-    letter_html = f"{esc(letter.upper)} {esc(letter.lower)}"
+    # Letter field: large uppercase + lowercase wrapped in letter-type class for CSS theming
+    letter_html = (
+        f'<span class="lt-{esc(letter.letter_type)}">'
+        f"{esc(letter.upper)} {esc(letter.lower)}</span>"
+    )
 
     # Name field: letter name + type
     name_parts = [f'"{esc(letter.name)}"']

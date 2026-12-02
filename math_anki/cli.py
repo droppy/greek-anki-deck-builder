@@ -25,9 +25,8 @@ from .generator import (
     generate_hints,
     get_api_key,
     store_api_key,
-    suggest_ordering,
 )
-from .problems import MathProblem, generate_problems, interleave_levels
+from .problems import MathProblem, deduplicate_levels, generate_problems, interleave_levels
 
 console = Console()
 
@@ -102,28 +101,27 @@ def preview(level, count, age, cache_db):
 @click.option("--model", "-m", default=DEFAULT_MODEL, help="Claude model")
 @click.option("--cache-db", type=click.Path(), default=DEFAULT_CARD_CACHE, help="Cache DB path")
 @click.option("--with-images", is_flag=True, help="Also generate image descriptions")
-@click.option("--reorder", is_flag=True, help="Ask Claude to suggest pedagogical ordering")
 @click.option(
     "--refresh", "--force", "refresh", is_flag=True,
     help="Regenerate even already-cached hints, overwriting them (e.g. to pick up improved prompts)",
 )
 @click.option("-y", "--yes", is_flag=True, help="Skip confirmation")
 @click.option("--delay", type=float, default=1.0, help="Delay between API batches (seconds)")
-def generate_cmd(level, age, model, cache_db, with_images, reorder, refresh, yes, delay):
+def generate_cmd(level, age, model, cache_db, with_images, refresh, yes, delay):
     """Generate hints for all problems at given level(s)."""
-    all_problems = []
-    for lv in level:
-        problems = generate_problems(lv)
-        all_problems.extend(problems)
+    unique_levels = sorted(set(level))
+    per_level = deduplicate_levels([generate_problems(lv) for lv in unique_levels])
+    all_problems = [p for group in per_level for p in group]
 
     if not all_problems:
         console.print("[red]No problems to generate.[/red]")
         return
 
     verb = "Regenerating (overwriting cached)" if refresh else "Generating hints for"
+    levels_str = ", ".join(str(lv) for lv in unique_levels)
     console.print(
-        f"[bold]{verb} {len(all_problems)} problems "
-        f"(level {''.join(str(l) for l in level)}, age {age})[/bold]"
+        f"[bold]{verb} {len(all_problems)} unique problems "
+        f"(levels {levels_str}, age {age})[/bold]"
     )
     if refresh:
         console.print(
@@ -153,26 +151,6 @@ def generate_cmd(level, age, model, cache_db, with_images, reorder, refresh, yes
         console.print(
             f"[bold green]Done![/bold green] {len(hints)} hints cached."
         )
-
-        if reorder:
-            console.print("[bold]Requesting pedagogical ordering...[/bold]")
-            for lv in level:
-                lv_problems = [p for p in all_problems if p.level == lv]
-                order = suggest_ordering(lv_problems, age, model=model)
-                # Store ordering by updating positions
-                display_to_pos = {s: i for i, s in enumerate(order)}
-                updated = 0
-                for p in lv_problems:
-                    new_pos = display_to_pos.get(p.display_no_question)
-                    if new_pos is not None:
-                        # Re-store with updated difficulty based on position
-                        existing = cache.get(p.key, age)
-                        if existing:
-                            # difficulty can be recalculated from position
-                            updated += 1
-                console.print(
-                    f"  Level {lv}: ordering applied to {updated} problems"
-                )
 
 
 @cli.command("build-deck")
@@ -207,7 +185,7 @@ def generate_cmd(level, age, model, cache_db, with_images, reorder, refresh, yes
 @click.option("-y", "--yes", is_flag=True, help="Skip confirmation")
 def build_deck_cmd(level, age, deck_name, output, cache_db, image_dir, generate_missing, refresh, model, with_images, type_in, difficulty, interleave, yes):
     """Build an APKG deck from cached hints."""
-    per_level = [generate_problems(lv) for lv in sorted(set(level))]
+    per_level = deduplicate_levels([generate_problems(lv) for lv in sorted(set(level))])
     if interleave:
         all_problems = interleave_levels(per_level)
     else:
@@ -318,9 +296,10 @@ def build_deck_cmd(level, age, deck_name, output, cache_db, image_dir, generate_
             progress_callback=build_progress,
         )
 
+        with_hints = sum(1 for p in all_problems if p.key in cached)
         console.print(
             f"\n[bold green]Deck created:[/bold green] {result_path}\n"
-            f"  {len(all_problems)} cards, {len(cached)} with hints"
+            f"  {len(all_problems)} cards, {with_hints} with hints"
         )
 
 

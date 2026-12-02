@@ -432,6 +432,25 @@ def generate_problems(level: int) -> List:
     return problems
 
 
+def deduplicate_levels(levels: List[List]) -> List[List]:
+    """Remove problems whose key already appeared in an earlier level.
+
+    Preserves each level's internal order and keeps the earliest level's copy
+    when overlapping levels (e.g. L1+L3 or L12+L25) are combined.
+    """
+    seen = set()
+    deduped = []
+    for group in levels:
+        kept = []
+        for p in group:
+            if p.key not in seen:
+                seen.add(p.key)
+                kept.append(p)
+        if kept:
+            deduped.append(kept)
+    return deduped
+
+
 def interleave_levels(levels: List[List]) -> List:
     """Merge per-level problem lists so every stretch of the deck mixes levels.
 

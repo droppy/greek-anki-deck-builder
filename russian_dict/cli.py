@@ -18,7 +18,7 @@ from rich.table import Table
 from .cache import DictCache
 from .config import DEFAULT_CARD_CACHE, DEFAULT_IMAGE_DIR, DEFAULT_MODEL
 from .deck_builder import build_apkg
-from .generator import generate_words, get_api_key
+from .generator import generate_words, get_api_key, sync_grammar_presets
 from .vocabulary import get_themes, get_words
 
 console = Console()
@@ -59,12 +59,14 @@ def show_words(level):
 @click.option("--gender", type=click.Choice(["boy", "girl", "neutral"]), default="neutral")
 @click.option("--model", "-m", default=DEFAULT_MODEL)
 @click.option("--cache-db", type=click.Path(), default=DEFAULT_CARD_CACHE)
+@click.option("--refresh", "--force", "refresh", is_flag=True, help="Regenerate all words, overwriting cache")
 @click.option("-y", "--yes", is_flag=True)
-def generate_cmd(level, age, gender, model, cache_db, yes):
+def generate_cmd(level, age, gender, model, cache_db, refresh, yes):
     """Generate word cards via Claude API."""
     words = get_words(level)
+    verb = "Regenerating (overwriting cached)" if refresh else "Generating cards for"
     console.print(
-        f"[bold]Generating cards for {len(words)} {level} words[/bold]\n"
+        f"[bold]{verb} {len(words)} {level} words[/bold]\n"
         f"  Age: {age}, Gender: {gender}, Model: {model}"
     )
     if not yes and not click.confirm("Proceed?"):
@@ -73,7 +75,9 @@ def generate_cmd(level, age, gender, model, cache_db, yes):
     with DictCache(cache_db) as cache:
         def progress(msg):
             console.print(f"  {msg}")
-        cached = generate_words(words, age, gender, cache, model=model, progress_callback=progress)
+        cached = generate_words(
+            words, age, gender, cache, model=model, force=refresh, progress_callback=progress
+        )
         console.print(f"\n[bold green]Done![/bold green] {len(cached)} word cards cached.")
 
 
@@ -86,10 +90,11 @@ def generate_cmd(level, age, gender, model, cache_db, yes):
 @click.option("--cache-db", type=click.Path(), default=DEFAULT_CARD_CACHE)
 @click.option("--image-dir", type=click.Path(), default=DEFAULT_IMAGE_DIR)
 @click.option("--generate-missing", is_flag=True)
+@click.option("--refresh", "--force", "refresh", is_flag=True, help="Regenerate ALL words before building")
 @click.option("--model", "-m", default=DEFAULT_MODEL)
 @click.option("-y", "--yes", is_flag=True)
 def build_deck_cmd(level, age, gender, deck_name, output, cache_db, image_dir,
-                   generate_missing, model, yes):
+                   generate_missing, refresh, model, yes):
     """Build an APKG deck from cached word cards."""
     words = get_words(level)
     if deck_name is None:
@@ -102,15 +107,25 @@ def build_deck_cmd(level, age, gender, deck_name, output, cache_db, image_dir,
 
     with DictCache(cache_db) as cache:
         cached = cache.get_batch([w.russian for w in words], age, gender)
+        # Always sync hand-written grammar presets so edits take effect immediately
+        sync_grammar_presets(words, age, gender, cache, cached)
         uncached_count = len(words) - len(cached)
 
-        if uncached_count > 0:
+        def progress(msg):
+            console.print(f"    {msg}")
+
+        if refresh:
+            console.print(f"  [yellow]--refresh: regenerating all {len(words)} words...[/yellow]")
+            if not yes and not click.confirm("Regenerate all words?"):
+                return
+            cached = generate_words(
+                words, age, gender, cache, model=model, force=True, progress_callback=progress
+            )
+        elif uncached_count > 0:
             if generate_missing:
                 console.print(f"  [yellow]{uncached_count} words not cached — generating...[/yellow]")
                 if not yes and not click.confirm("Generate missing?"):
                     return
-                def progress(msg):
-                    console.print(f"    {msg}")
                 cached = generate_words(words, age, gender, cache, model=model, progress_callback=progress)
             else:
                 console.print(
@@ -118,7 +133,8 @@ def build_deck_cmd(level, age, gender, deck_name, output, cache_db, image_dir,
                     f"Use --generate-missing to generate.[/yellow]"
                 )
 
-        tags = ["auto-generated", f"age::{age}", f"gender::{gender}", f"level::{level}"]
+        # Note: each word already gets its own `level::{word.level}` tag in deck_builder
+        tags = ["auto-generated", f"age::{age}", f"gender::{gender}"]
 
         def build_progress(msg):
             console.print(f"  {msg}")
@@ -130,7 +146,7 @@ def build_deck_cmd(level, age, gender, deck_name, output, cache_db, image_dir,
         stats = cache.stats(age, gender)
         console.print(
             f"\n[bold green]Deck created:[/bold green] {result_path}\n"
-            f"  {len(words)} cards, {len(cached)} with content, {stats['with_svg']} with SVG"
+            f"  {len(words)} notes ({len(words) * 2} cards), {len(cached)} with content, {stats['with_svg']} with SVG"
         )
 
 

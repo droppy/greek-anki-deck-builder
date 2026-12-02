@@ -229,11 +229,30 @@ def generate_hints(
                 model=model, api_key=api_key, with_images=with_images,
             )
 
-            # Match results back to problems by the plain-text prompt string.
+            # Match results back to problems by the plain-text prompt string
+            # (with a whitespace/operator-normalized fallback so minor formatting
+            # differences from Claude don't silently drop hints).
+            def _norm_prompt(s: str) -> str:
+                return (
+                    s.strip()
+                    .replace("\u2212", "-")
+                    .replace("\u00d7", "*")
+                    .replace("\u00f7", "/")
+                    .replace(" ", "")
+                    .lower()
+                )
+
             prompt_to_problem = {p.prompt_text: p for p in batch}
+            norm_to_problem = {_norm_prompt(p.prompt_text): p for p in batch}
+            matched_keys = set()
             for item in results:
-                prob = prompt_to_problem.get(item.get("problem", ""))
+                raw_prob = item.get("problem", "")
+                prob = prompt_to_problem.get(raw_prob) or norm_to_problem.get(_norm_prompt(raw_prob))
                 if prob is None:
+                    if progress_callback:
+                        progress_callback(
+                            f"[yellow]Warning: unmatched hint from API for {raw_prob!r}[/yellow]"
+                        )
                     continue
 
                 hint = item.get("hint", "")
@@ -250,6 +269,14 @@ def generate_hints(
                     "difficulty": difficulty,
                     "image_desc": image_desc,
                 }
+                matched_keys.add(prob.key)
+
+            missing_in_batch = [p.prompt_text for p in batch if p.key not in matched_keys]
+            if missing_in_batch and progress_callback:
+                progress_callback(
+                    f"[yellow]Warning: {len(missing_in_batch)} problem(s) missing from API response: "
+                    f"{', '.join(missing_in_batch[:5])}[/yellow]"
+                )
 
             # Rate limiting between batches
             if i + BATCH_SIZE < len(fam_problems):

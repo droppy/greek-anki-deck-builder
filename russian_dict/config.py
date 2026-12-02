@@ -27,12 +27,12 @@ CARD1_AFMT = """\
 <div class="visual">{{Visual}}</div>
 {{/Visual}}"""
 
-# Card 2: Recall — see English + picture, recall Russian
+# Card 2: Recall — see English + picture (hidden for grammar diagrams), recall Russian
 CARD2_QFMT = """\
 <div class="card-label">How do you say this in Russian?</div>
 <div class="translation">{{Translation}}</div>
 {{#Visual}}
-<div class="visual">{{Visual}}</div>
+<div class="visual recall-visual">{{Visual}}</div>
 {{/Visual}}"""
 
 CARD2_AFMT = """\
@@ -95,6 +95,10 @@ CARD_CSS = """\
 .visual img {
     max-width: 100%;
     border-radius: 10px;
+}
+/* Grammar SVG diagrams contain the Russian rules/endings, so hide them on the Recall front */
+.recall-visual .grammar-visual {
+    display: none;
 }
 hr {
     border: none;

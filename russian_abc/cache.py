@@ -86,7 +86,7 @@ class AbcCache:
             "sound_tip=excluded.sound_tip, svg_content=excluded.svg_content, "
             "image_prompt=excluded.image_prompt, "
             "image_path=COALESCE(excluded.image_path, letter_cache.image_path), "
-            "model=excluded.model",
+            "model=excluded.model, created_at=excluded.created_at",
             (letter, age, gender, mnemonic, fun_fact, example_word,
              example_translation, sound_tip, svg_content, image_prompt, image_path,
              model, _now_iso()),

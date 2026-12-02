@@ -73,7 +73,7 @@ class MathCardCache:
             "ON CONFLICT(problem_key, age) DO UPDATE SET "
             "hint=excluded.hint, fun_fact=excluded.fun_fact, "
             "difficulty=excluded.difficulty, image_desc=excluded.image_desc, "
-            "model=excluded.model",
+            "model=excluded.model, created_at=excluded.created_at",
             (key, age, hint, fun_fact, difficulty, image_desc, model, _now_iso()),
         )
         conn.commit()

@@ -179,14 +179,22 @@ def generate_mnemonics(
     model: str = DEFAULT_MODEL,
     api_key: Optional[str] = None,
     delay: float = 1.0,
+    force: bool = False,
     progress_callback=None,
 ) -> Dict[str, dict]:
-    """Generate mnemonics for all letters, using cache."""
-    cached = cache.get_all(age, gender)
-    uncached = [lt for lt in letters if lt.lower not in cached]
+    """Generate mnemonics for all letters, using cache (or overwriting when force=True)."""
+    if force:
+        cached: Dict[str, dict] = {}
+        uncached = list(letters)
+    else:
+        cached = cache.get_all(age, gender)
+        uncached = [lt for lt in letters if lt.lower not in cached]
 
     if progress_callback:
-        progress_callback(f"[dim]{len(cached)} cached, {len(uncached)} to generate[/dim]")
+        if force:
+            progress_callback(f"[dim]force refresh: regenerating all {len(uncached)} letters[/dim]")
+        else:
+            progress_callback(f"[dim]{len(cached)} cached, {len(uncached)} to generate[/dim]")
 
     for i in range(0, len(uncached), BATCH_SIZE):
         batch = uncached[i : i + BATCH_SIZE]
@@ -200,12 +208,20 @@ def generate_mnemonics(
 
         results = generate_mnemonics_batch(batch, age, gender, model=model, api_key=api_key)
 
-        # Match results to letters
-        upper_to_letter = {lt.upper: lt for lt in batch}
+        # Match results to letters (accept upper or lower case from Claude)
+        char_to_letter = {}
+        for lt in batch:
+            char_to_letter[lt.upper] = lt
+            char_to_letter[lt.lower] = lt
+        matched = set()
         for item in results:
-            letter_char = item.get("letter", "")
-            lt = upper_to_letter.get(letter_char)
+            letter_char = (item.get("letter") or "").strip()
+            lt = char_to_letter.get(letter_char)
             if lt is None:
+                if progress_callback:
+                    progress_callback(
+                        f"[yellow]Warning: unmatched letter {letter_char!r} in API response[/yellow]"
+                    )
                 continue
 
             cache.store(
@@ -222,6 +238,13 @@ def generate_mnemonics(
                 image_prompt=item.get("image_prompt"),
             )
             cached[lt.lower] = cache.get(lt.lower, age, gender)
+            matched.add(lt.lower)
+
+        missing_letters = [lt.upper for lt in batch if lt.lower not in matched]
+        if missing_letters and progress_callback:
+            progress_callback(
+                f"[yellow]Warning: missing from API response: {', '.join(missing_letters)}[/yellow]"
+            )
 
         if i + BATCH_SIZE < len(uncached):
             time.sleep(delay)
@@ -236,6 +259,7 @@ def generate_image(
     custom_prompt: str,
     age: int,
     output_dir: str | Path,
+    gender: str = "neutral",
     openai_key: Optional[str] = None,
     dalle_model: str = DALLE_MODEL,
     size: str = DALLE_SIZE,
@@ -287,7 +311,7 @@ def generate_image(
 
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
-    filename = f"letter_{letter.lower}_{age}.png"
+    filename = f"letter_{letter.lower}_{age}_{gender}.png"
     filepath = output_dir / filename
 
     urllib.request.urlretrieve(image_url, str(filepath))
@@ -349,7 +373,7 @@ def generate_images_batch(
 
         try:
             filepath = generate_image(
-                letter, image_prompt, age, output_dir, openai_key=resolved_key
+                letter, image_prompt, age, output_dir, gender=gender, openai_key=resolved_key
             )
             cache.update_image(letter.lower, age, gender, str(filepath))
             generated += 1

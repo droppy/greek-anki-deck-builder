@@ -70,7 +70,7 @@ class DictCache:
             "example_en=excluded.example_en, mnemonic=excluded.mnemonic, "
             "svg_content=excluded.svg_content, "
             "image_path=COALESCE(excluded.image_path, word_cache.image_path), "
-            "model=excluded.model",
+            "model=excluded.model, created_at=excluded.created_at",
             (word.lower(), age, gender, translation, example_ru, example_en,
              mnemonic, svg_content, image_path, model, _now_iso()),
         )

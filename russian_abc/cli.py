@@ -72,13 +72,15 @@ def show_alphabet():
 @click.option("--gender", type=click.Choice(["boy", "girl", "neutral"]), default="neutral", help="Gender for themed examples")
 @click.option("--model", "-m", default=DEFAULT_MODEL, help="Claude model")
 @click.option("--cache-db", type=click.Path(), default=DEFAULT_CARD_CACHE, help="Cache DB path")
+@click.option("--refresh", "--force", "refresh", is_flag=True, help="Regenerate all letters, overwriting cache")
 @click.option("-y", "--yes", is_flag=True, help="Skip confirmation")
-def generate_cmd(age, gender, model, cache_db, yes):
+def generate_cmd(age, gender, model, cache_db, refresh, yes):
     """Generate mnemonics for all 33 letters via Claude API."""
     letters = get_all_letters()
 
+    verb = "Regenerating (overwriting cached)" if refresh else "Generating mnemonics for"
     console.print(
-        f"[bold]Generating mnemonics for {len(letters)} Russian letters[/bold]\n"
+        f"[bold]{verb} {len(letters)} Russian letters[/bold]\n"
         f"  Age: {age}, Gender: {gender}, Model: {model}"
     )
 
@@ -92,7 +94,7 @@ def generate_cmd(age, gender, model, cache_db, yes):
 
         cached = generate_mnemonics(
             letters, age=age, gender=gender, cache=cache, model=model,
-            progress_callback=progress,
+            force=refresh, progress_callback=progress,
         )
 
         console.print(
@@ -159,11 +161,12 @@ def generate_images_cmd(age, gender, cache_db, image_dir, delay, yes):
 @click.option("-o", "--output", type=click.Path(), default=None, help="Output APKG path")
 @click.option("--cache-db", type=click.Path(), default=DEFAULT_CARD_CACHE, help="Cache DB path")
 @click.option("--generate-missing", is_flag=True, help="Generate mnemonics for uncached letters")
+@click.option("--refresh", "--force", "refresh", is_flag=True, help="Regenerate ALL mnemonics before building")
 @click.option("--with-images", is_flag=True, help="Also generate DALL-E images if missing")
 @click.option("--image-dir", type=click.Path(), default=DEFAULT_IMAGE_DIR, help="Image directory")
 @click.option("--model", "-m", default=DEFAULT_MODEL, help="Claude model")
 @click.option("-y", "--yes", is_flag=True, help="Skip confirmation")
-def build_deck_cmd(age, gender, deck_name, output, cache_db, generate_missing, with_images, image_dir, model, yes):
+def build_deck_cmd(age, gender, deck_name, output, cache_db, generate_missing, refresh, with_images, image_dir, model, yes):
     """Build an APKG deck from cached mnemonics and images."""
     letters = get_all_letters()
 
@@ -180,7 +183,20 @@ def build_deck_cmd(age, gender, deck_name, output, cache_db, generate_missing, w
         cached = cache.get_all(age, gender)
         uncached_count = len(letters) - len(cached)
 
-        if uncached_count > 0:
+        def progress(msg):
+            console.print(f"    {msg}")
+
+        if refresh:
+            console.print(
+                f"  [yellow]--refresh: regenerating all {len(letters)} letters...[/yellow]"
+            )
+            if not yes and not click.confirm("Regenerate all mnemonics?"):
+                return
+            cached = generate_mnemonics(
+                letters, age=age, gender=gender, cache=cache, model=model,
+                force=True, progress_callback=progress,
+            )
+        elif uncached_count > 0:
             if generate_missing:
                 console.print(
                     f"  [yellow]{uncached_count} letters not cached — generating...[/yellow]"
@@ -188,9 +204,6 @@ def build_deck_cmd(age, gender, deck_name, output, cache_db, generate_missing, w
                 if not yes:
                     if not click.confirm("Generate missing mnemonics?"):
                         return
-
-                def progress(msg):
-                    console.print(f"    {msg}")
 
                 cached = generate_mnemonics(
                     letters, age=age, gender=gender, cache=cache, model=model,

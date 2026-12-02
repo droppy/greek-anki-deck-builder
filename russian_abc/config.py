@@ -18,10 +18,9 @@ DALLE_QUALITY = "standard"
 # Anki field names
 FIELDS = ["Letter", "Name", "Sound", "Mnemonic", "ExampleWord", "Visual"]
 
-# Card template — front (question side): show the letter large
+# Card template — front (question side): show the letter large ONLY (no Name spoiler!)
 CARD_QFMT = """\
-<div class="letter-display">{{Letter}}</div>
-<div class="letter-type">{{Name}}</div>"""
+<div class="letter-display">{{Letter}}</div>"""
 
 # Card template — back (answer side): reveal everything
 CARD_AFMT = """\
@@ -101,12 +100,13 @@ hr {
     margin: 12px 0;
 }
 
-/* Vowel cards get warm background */
-.vowel .card { background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); }
-/* Consonant cards get cool background */
-.consonant .card { background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); }
-/* Sign cards get neutral background */
-.sign .card { background: linear-gradient(135deg, #e0e0e0 0%, #f5f5f5 100%); }"""
+/* Vowel cards get warm background; consonant cool; sign neutral.
+   Styled via :has() on the inline .lt-vowel/.lt-consonant/.lt-sign span inside {{Letter}}
+   (no extra Anki fields needed, so existing decks update progress-safely). */
+.card { background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%); }
+.card:has(.lt-vowel) { background: linear-gradient(135deg, #ffecd2 0%, #fcb69f 100%); }
+.card:has(.lt-consonant) { background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%); }
+.card:has(.lt-sign) { background: linear-gradient(135deg, #e0e0e0 0%, #f5f5f5 100%); }"""
 
 # Background colors by letter type (inline style fallback)
 LETTER_TYPE_COLORS = {
