@@ -60,3 +60,32 @@ def test_svg_batch_skips_playwright_when_cached(tmp_path):
     rendered = render_svgs_batch([{"key": "clock_1_00", "svg": svg}], tmp_path)
     assert rendered == {"clock_1_00": png}
     assert _load_manifest(tmp_path)["clock_1_00"] == _svg_hash(svg, 400, 400, True)
+
+
+def test_tts_batch_uses_cached_mp3(tmp_path, monkeypatch):
+    import hashlib
+    import sys
+    import types
+    import anki_common.tts as tts_mod
+
+    # Provide a dummy edge_tts module so the import check succeeds offline
+    monkeypatch.setitem(sys.modules, "edge_tts", types.ModuleType("edge_tts"))
+
+    # Pre-populate cached MP3 files matching the exact hash scheme
+    items = [{"key": "word_kot", "text": "кот"}, {"key": "word_dom", "text": "дом"}]
+    expected = {}
+    for item in items:
+        sig = hashlib.sha256(
+            f"{tts_mod.DEFAULT_RU_VOICE}|-10%|{item['text']}".encode("utf-8")
+        ).hexdigest()[:8]
+        p = tmp_path / f"{item['key']}_{sig}.mp3"
+        p.write_bytes(b"ID3-fake-mp3")
+        expected[item["key"]] = p
+
+    # All cached -> must return immediately without calling asyncio.run
+    def fail_if_called(_coro):
+        raise AssertionError("asyncio.run should not be called when all clips are cached")
+
+    monkeypatch.setattr(tts_mod.asyncio, "run", fail_if_called)
+    result = tts_mod.generate_tts_batch(items, tmp_path)
+    assert result == expected

@@ -10,6 +10,8 @@ build/
 *.apkg
 *.sq3
 *.csv
+russian_abc_audio/
+russian_dict_audio/
 
 # Environment
 .env
