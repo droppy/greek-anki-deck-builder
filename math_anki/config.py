@@ -6,7 +6,7 @@ DEFAULT_CARD_CACHE = "math_card_cache.sq3"
 DEFAULT_IMAGE_DIR = "math_images"
 
 # Claude API
-DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
+from anki_common import DEFAULT_SONNET_MODEL as DEFAULT_MODEL
 _PROMPT_DIR = Path(__file__).parent.parent / "prompts" / "math"
 HINT_PROMPT_PATH = _PROMPT_DIR / "hint_prompt.txt"
 FRACTION_HINT_PROMPT_PATH = _PROMPT_DIR / "fraction_hint_prompt.txt"

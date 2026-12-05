@@ -6,7 +6,7 @@ DEFAULT_CARD_CACHE = "russian_abc_cache.sq3"
 DEFAULT_IMAGE_DIR = "russian_abc_images"
 
 # Claude API
-DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
+from anki_common import DEFAULT_SONNET_MODEL as DEFAULT_MODEL
 MNEMONIC_PROMPT_PATH = Path(__file__).parent.parent / "prompts" / "russian_abc" / "mnemonic_prompt.txt"
 IMAGE_PROMPT_PATH = Path(__file__).parent.parent / "prompts" / "russian_abc" / "image_prompt.txt"
 

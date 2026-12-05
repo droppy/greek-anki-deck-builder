@@ -3,7 +3,7 @@ from pathlib import Path
 
 DEFAULT_CARD_CACHE = "russian_dict_cache.sq3"
 DEFAULT_IMAGE_DIR = "russian_dict_images"
-DEFAULT_MODEL = "claude-sonnet-4-5-20250929"
+from anki_common import DEFAULT_SONNET_MODEL as DEFAULT_MODEL
 WORD_PROMPT_PATH = Path(__file__).parent.parent / "prompts" / "russian_dict" / "word_prompt.txt"
 
 FIELDS = ["Word", "Translation", "Example", "Mnemonic", "Visual"]
