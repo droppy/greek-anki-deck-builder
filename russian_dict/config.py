@@ -115,6 +115,18 @@ hr {
     font-style: italic;
     margin-bottom: 5px;
 }
+/* Kid-friendly larger audio play button (Anki Desktop, AnkiMobile, AnkiDroid) */
+.replay-button, .replaybutton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    margin-left: 8px;
+}
+.replay-button svg, .replaybutton svg {
+    width: 44px;
+    height: 44px;
+}
 /* Dark mode support */
 .nightMode .card, .night_mode .card {
     background: linear-gradient(135deg, #1e2430 0%, #2b3344 100%);

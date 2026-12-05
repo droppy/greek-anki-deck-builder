@@ -99,6 +99,18 @@ hr {
     border-top: 2px dashed #bdc3c7;
     margin: 12px 0;
 }
+/* Kid-friendly larger audio play button (Anki Desktop, AnkiMobile, AnkiDroid) */
+.replay-button, .replaybutton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    vertical-align: middle;
+    margin-left: 8px;
+}
+.replay-button svg, .replaybutton svg {
+    width: 44px;
+    height: 44px;
+}
 
 /* Vowel cards get warm background; consonant cool; sign neutral.
    Styled via :has() on the inline .lt-vowel/.lt-consonant/.lt-sign span inside {{Letter}}
