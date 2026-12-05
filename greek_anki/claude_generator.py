@@ -13,6 +13,7 @@ from anki_common.auth import (
     get_api_key,
     store_api_key,
 )
+from anki_common.json_utils import extract_response_text
 from .config import DEFAULT_MODEL, PROMPT_TEMPLATE_PATH
 
 
@@ -191,7 +192,7 @@ def generate_card(
         messages=[{"role": "user", "content": prompt}],
     )
 
-    raw_text = response.content[0].text.strip()
+    raw_text = extract_response_text(response)
     data = _extract_json(raw_text, word)
 
     card = GeneratedCard(

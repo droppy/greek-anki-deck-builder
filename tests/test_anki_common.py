@@ -3,7 +3,7 @@ import hashlib
 import pytest
 
 from anki_common.anki_ids import deck_id_from_name, model_id_from_name
-from anki_common.json_utils import ensure_list, extract_json
+from anki_common.json_utils import ensure_list, extract_json, extract_response_text
 from anki_common.svg_renderer import (
     _load_manifest,
     _save_manifest,
@@ -31,6 +31,18 @@ def test_ensure_list():
     assert ensure_list([1, 2]) == [1, 2]
     with pytest.raises(ValueError):
         ensure_list("nope")
+
+
+def test_extract_response_text_skips_thinking_blocks():
+    from types import SimpleNamespace
+
+    resp = SimpleNamespace(
+        content=[
+            SimpleNamespace(type="thinking", thinking="reasoning..."),
+            SimpleNamespace(type="text", text='  [{"ok": true}]  '),
+        ]
+    )
+    assert extract_response_text(resp) == '[{"ok": true}]'
 
 
 def test_anki_ids_match_historical_sha256():

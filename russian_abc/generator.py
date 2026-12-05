@@ -16,7 +16,7 @@ from anki_common.auth import (
     store_api_key,
     store_openai_key,
 )
-from anki_common.json_utils import extract_json as _extract_json
+from anki_common.json_utils import extract_json as _extract_json, extract_response_text
 from .cache import AbcCache
 from .config import (
     DALLE_MODEL,
@@ -90,11 +90,11 @@ def generate_mnemonics_batch(
 
     response = client.messages.create(
         model=model,
-        max_tokens=8192,
+        max_tokens=16384,
         messages=[{"role": "user", "content": prompt}],
     )
 
-    raw_text = response.content[0].text.strip()
+    raw_text = extract_response_text(response)
     results = _extract_json(raw_text)
     if isinstance(results, dict):
         results = [results]

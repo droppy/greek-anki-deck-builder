@@ -12,7 +12,7 @@ from anki_common.auth import (
     get_api_key,
     store_api_key,
 )
-from anki_common.json_utils import extract_json as _extract_json
+from anki_common.json_utils import extract_json as _extract_json, extract_response_text
 from .cache import MathCardCache
 from .config import (
     DEFAULT_MODEL,
@@ -100,11 +100,11 @@ def generate_hints_batch(
 
     response = client.messages.create(
         model=model,
-        max_tokens=4096,
+        max_tokens=8192,
         messages=[{"role": "user", "content": prompt}],
     )
 
-    raw_text = response.content[0].text.strip()
+    raw_text = extract_response_text(response)
     results = _extract_json(raw_text)
     if isinstance(results, dict):
         results = [results]
@@ -261,11 +261,11 @@ def suggest_ordering(
 
     response = client.messages.create(
         model=model,
-        max_tokens=8192,
+        max_tokens=16384,
         messages=[{"role": "user", "content": prompt}],
     )
 
-    raw_text = response.content[0].text.strip()
+    raw_text = extract_response_text(response)
     order = _extract_json(raw_text)
 
     if not isinstance(order, list):

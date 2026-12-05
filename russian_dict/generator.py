@@ -7,7 +7,7 @@ from typing import Dict, List, Optional
 from anthropic import Anthropic
 
 from anki_common.auth import KEYRING_SERVICE, KEYRING_USERNAME, get_api_key
-from anki_common.json_utils import extract_json as _extract_json
+from anki_common.json_utils import extract_json as _extract_json, extract_response_text
 from .cache import DictCache
 from .config import DEFAULT_MODEL, WORD_PROMPT_PATH
 from .grammar_presets import GRAMMAR_PRESETS
@@ -51,10 +51,10 @@ def generate_words_batch(
         .replace("{words}", words_json)
     )
     response = client.messages.create(
-        model=model, max_tokens=8192,
+        model=model, max_tokens=16384,
         messages=[{"role": "user", "content": prompt}],
     )
-    results = _extract_json(response.content[0].text.strip())
+    results = _extract_json(extract_response_text(response))
     if isinstance(results, dict):
         results = [results]
     if not isinstance(results, list):

@@ -46,6 +46,27 @@ def extract_json(text: str) -> object:
     raise ValueError(f"Could not extract JSON from response:\n{text[:500]}")
 
 
+def extract_response_text(response) -> str:
+    """Extract concatenated text from a Claude API message response.
+
+    Skips non-text blocks such as ``ThinkingBlock`` (emitted by default on
+    adaptive-thinking models like Claude Sonnet 5.5 and Opus 4.7/5).
+    """
+    blocks = getattr(response, "content", None) or []
+    parts = [
+        block.text
+        for block in blocks
+        if getattr(block, "type", None) == "text" and isinstance(getattr(block, "text", None), str)
+    ]
+    if not parts:
+        parts = [
+            block.text
+            for block in blocks
+            if isinstance(getattr(block, "text", None), str)
+        ]
+    return "\n".join(parts).strip()
+
+
 def ensure_list(parsed: object) -> list:
     """Normalize single-dict Claude responses into a 1-element list."""
     if isinstance(parsed, dict):
