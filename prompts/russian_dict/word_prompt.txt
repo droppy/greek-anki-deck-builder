@@ -37,16 +37,16 @@ Rules:
   - Use rhymes, similar-sounding English words, or funny stories
   - Keep under 150 characters
 - SVG illustration rules:
-  - viewBox='0 0 200 200' (square, 200x200)
-  - Simple, colorful cartoon of the word's meaning (not the Russian word itself)
-  - Max 15 SVG elements
-  - Use only: circle, rect, ellipse, path, text, line, polygon, g
-  - Do NOT use: filter, clipPath, mask, foreignObject, image, use, defs
-  - Single quotes for SVG attributes
-  - Bright, kid-friendly colors
-- For verbs: show the action in the SVG, use infinitive in example context
-- For adjectives: show a concrete example (e.g., "big" = big elephant vs small mouse)
-- For phrases: no SVG needed, set "svg" to ""
+  - ONLY generate an SVG for concrete, easily recognizable visual things (animals, food, clothes, nature, transport, household/school objects, body parts, colors) where a simple cartoon clearly depicts the meaning at a glance.
+  - Set "svg" to "" for phrases, pronouns, time words, abstract nouns, adverbs, most verbs, and abstract adjectives/emotions — a crisp emoji in "translation" is much better than a confusing stick-figure or blob.
+  - viewBox='0 0 200 200' (square, 200x200), centered with comfortable padding (~20px margin).
+  - 15-30 SVG elements for a clean, charming, instantly recognizable cartoon silhouette (not crude blobs).
+  - Use only: circle, rect, ellipse, path, line, polygon, g (do NOT use <text>, filter, clipPath, mask, foreignObject, image, use, defs — never put letters or words inside the SVG).
+  - Single quotes for SVG attributes.
+  - Bright, cohesive, kid-friendly colors with soft outlines where helpful.
+- For verbs: use infinitive or natural kid-friendly phrasing in the example context; set "svg" to "".
+- For adjectives: only include an SVG for concrete visual traits (like colors or clear visual contrasts such as big vs small); otherwise set "svg" to "".
+- For phrases: always set "svg" to "".
 
 Words to process:
 {words}
