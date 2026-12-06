@@ -7,13 +7,20 @@ from typing import Dict, List, Optional
 from anthropic import Anthropic
 
 from anki_common.auth import KEYRING_SERVICE, KEYRING_USERNAME, get_api_key
-from anki_common.json_utils import extract_json as _extract_json, extract_response_text
+from anki_common.json_utils import (
+    TruncatedResponseError,
+    check_response_complete,
+    extract_json as _extract_json,
+    extract_response_text,
+)
 from .cache import DictCache
 from .config import DEFAULT_MODEL, WORD_PROMPT_PATH
 from .grammar_presets import GRAMMAR_PRESETS
 from .vocabulary import RussianWord
 
-BATCH_SIZE = 12
+# 6 words/batch keeps concrete SVG-heavy batches well under max_tokens=16384
+# even with adaptive thinking tokens on Sonnet 5.5+.
+BATCH_SIZE = 6
 GENDER_DESCRIPTIONS = {"boy": "boy", "girl": "girl", "neutral": "child"}
 
 
@@ -29,6 +36,7 @@ def generate_words_batch(
     gender: str,
     model: str = DEFAULT_MODEL,
     api_key: Optional[str] = None,
+    progress_callback=None,
 ) -> List[dict]:
     resolved_key = api_key or get_api_key()
     if not resolved_key:
@@ -54,6 +62,26 @@ def generate_words_batch(
         model=model, max_tokens=16384,
         messages=[{"role": "user", "content": prompt}],
     )
+    try:
+        check_response_complete(response)
+    except TruncatedResponseError:
+        if len(words) <= 1:
+            raise
+        mid = len(words) // 2
+        if progress_callback:
+            progress_callback(
+                f"[yellow]Batch of {len(words)} hit max_tokens — splitting into {mid} + {len(words) - mid}...[/yellow]"
+            )
+        left = generate_words_batch(
+            words[:mid], age, gender, model=model, api_key=resolved_key,
+            progress_callback=progress_callback,
+        )
+        right = generate_words_batch(
+            words[mid:], age, gender, model=model, api_key=resolved_key,
+            progress_callback=progress_callback,
+        )
+        return left + right
+
     results = _extract_json(extract_response_text(response))
     if isinstance(results, dict):
         results = [results]
@@ -131,7 +159,10 @@ def generate_words(
                 f"/{(len(uncached) + BATCH_SIZE - 1) // BATCH_SIZE}..."
             )
 
-        results = generate_words_batch(batch, age, gender, model=model, api_key=api_key)
+        results = generate_words_batch(
+            batch, age, gender, model=model, api_key=api_key,
+            progress_callback=progress_callback,
+        )
 
         word_map = {w.russian.lower(): w for w in batch}
         matched = set()

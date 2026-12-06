@@ -16,7 +16,12 @@ from anki_common.auth import (
     store_api_key,
     store_openai_key,
 )
-from anki_common.json_utils import extract_json as _extract_json, extract_response_text
+from anki_common.json_utils import (
+    TruncatedResponseError,
+    check_response_complete,
+    extract_json as _extract_json,
+    extract_response_text,
+)
 from .cache import AbcCache
 from .config import (
     DALLE_MODEL,
@@ -28,8 +33,8 @@ from .config import (
 )
 from .letters import RussianLetter
 
-# Batch size for mnemonic generation
-BATCH_SIZE = 11  # ~11 letters per batch = 3 batches for full alphabet
+# Batch size for mnemonic generation (6 keeps SVG + adaptive-thinking responses well under max_tokens)
+BATCH_SIZE = 6
 
 GENDER_DESCRIPTIONS = {
     "boy": "boy",
@@ -52,6 +57,7 @@ def generate_mnemonics_batch(
     gender: str,
     model: str = DEFAULT_MODEL,
     api_key: Optional[str] = None,
+    progress_callback=None,
 ) -> List[dict]:
     """Generate mnemonics for a batch of letters via Claude API."""
     resolved_key = api_key or get_api_key()
@@ -93,6 +99,26 @@ def generate_mnemonics_batch(
         max_tokens=16384,
         messages=[{"role": "user", "content": prompt}],
     )
+
+    try:
+        check_response_complete(response)
+    except TruncatedResponseError:
+        if len(letters) <= 1:
+            raise
+        mid = len(letters) // 2
+        if progress_callback:
+            progress_callback(
+                f"[yellow]Batch of {len(letters)} hit max_tokens — splitting into {mid} + {len(letters) - mid}...[/yellow]"
+            )
+        left = generate_mnemonics_batch(
+            letters[:mid], age, gender, model=model, api_key=resolved_key,
+            progress_callback=progress_callback,
+        )
+        right = generate_mnemonics_batch(
+            letters[mid:], age, gender, model=model, api_key=resolved_key,
+            progress_callback=progress_callback,
+        )
+        return left + right
 
     raw_text = extract_response_text(response)
     results = _extract_json(raw_text)
@@ -139,7 +165,10 @@ def generate_mnemonics(
                 f"(batch {i // BATCH_SIZE + 1}/{(len(uncached) + BATCH_SIZE - 1) // BATCH_SIZE})..."
             )
 
-        results = generate_mnemonics_batch(batch, age, gender, model=model, api_key=api_key)
+        results = generate_mnemonics_batch(
+            batch, age, gender, model=model, api_key=api_key,
+            progress_callback=progress_callback,
+        )
 
         # Match results to letters (accept upper or lower case from Claude)
         char_to_letter = {}

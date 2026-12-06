@@ -19,7 +19,7 @@ REM    build_thai_c1_regenerate.bat awl 32          one category, 32 parallel
 REM    build_thai_c1_regenerate.bat all 8           ALL words, 8 parallel
 REM
 REM  Categories: all awl phrasal idiom household emotions parenting health
-REM              workplace finance social cultural relationships
+REM              workplace finance social cultural relationships travel discourse
 REM
 REM  WORKERS (2nd arg, 1-32, default 16) = API requests running at once.
 REM  Cost is identical whatever you pick - the same tokens are spent - only the
@@ -94,12 +94,13 @@ if errorlevel 1 (
 )
 
 echo.
-echo [2/2] Building the deck from cache (no further API calls)...
+echo [2/2] Building the deck from cache (with cached/free English TTS audio)...
 python -m english_anki build-deck ^
   --lang th ^
   --deck-name "Eng-Thai C1" ^
   --db english_words.sq3 ^
   --cache-db english_card_cache_th.sq3 ^
+  --with-audio ^
   -o english_c1_thai.apkg
 
 if errorlevel 1 (

@@ -102,18 +102,37 @@ class WordDB:
         return [dict(row) for row in conn.execute(sql, params).fetchall()]
 
     def get_by_category(self, category: str) -> List[dict]:
-        """Get all words in a category (regardless of processed state)."""
+        """Get all non-skipped words in a category."""
         conn = self._get_conn()
         return [dict(row) for row in conn.execute(
-            "SELECT * FROM words WHERE category=? ORDER BY original", (category,)
+            "SELECT * FROM words WHERE category=? AND processed!=? ORDER BY original",
+            (category, SKIPPED),
         ).fetchall()]
 
     def get_all(self) -> List[dict]:
-        """Get all words."""
+        """Get all non-skipped words."""
         conn = self._get_conn()
         return [dict(row) for row in conn.execute(
-            "SELECT * FROM words ORDER BY category, original"
+            "SELECT * FROM words WHERE processed!=? ORDER BY category, original",
+            (SKIPPED,),
         ).fetchall()]
+
+    def prune_builtins(self, valid_words: list) -> int:
+        """Remove built-in (non-'user') words no longer present in built-in lists."""
+        conn = self._get_conn()
+        keep = {normalize_english(w) for w in valid_words}
+        existing = [
+            row["word"]
+            for row in conn.execute("SELECT word FROM words WHERE category != 'user'")
+        ]
+        to_delete = [w for w in existing if w not in keep]
+        for i in range(0, len(to_delete), 500):
+            chunk = to_delete[i:i + 500]
+            placeholders = ",".join("?" * len(chunk))
+            conn.execute(f"DELETE FROM words WHERE word IN ({placeholders})", chunk)
+        if to_delete:
+            conn.commit()
+        return len(to_delete)
 
     def mark_processed(self, word: str, status: int = IN_ANKI, notes: str = None) -> bool:
         """Mark a word as processed. Returns True if found."""

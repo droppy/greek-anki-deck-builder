@@ -16,8 +16,9 @@ from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.table import Table
 
+from anki_common.tts import DEFAULT_EN_VOICE
 from .card_cache import CardCache
-from .config import DEFAULT_CARD_CACHE, DEFAULT_LANG, DEFAULT_MODEL, DEFAULT_WORD_DB
+from .config import DEFAULT_AUDIO_DIR, DEFAULT_CARD_CACHE, DEFAULT_LANG, DEFAULT_MODEL, DEFAULT_WORD_DB
 from .deck_builder import build_apkg
 from .generator import (
     FatalAPIError,
@@ -104,13 +105,13 @@ def cli():
 
 @cli.command("import-lists")
 @click.option("--category", "-c",
-              type=click.Choice(["awl", "phrasal", "idiom", "all"]),
+              type=click.Choice(["all"] + list(get_all_lists().keys())),
               default="all",
-              help="Which list(s) to import: awl, phrasal, idiom, or all")
+              help="Which built-in category list to import (default: all)")
 @click.option("--db", type=click.Path(), default=DEFAULT_WORD_DB,
               help="Word database path")
 def import_lists(category, db):
-    """Import built-in word lists (AWL, phrasal verbs, idioms) into the database."""
+    """Import built-in word lists into the database."""
     all_lists = get_all_lists()
     categories = list(all_lists.keys()) if category == "all" else [category]
 
@@ -122,6 +123,12 @@ def import_lists(category, db):
                 f"  [bold]{cat}[/bold]: {stats['imported']} imported, "
                 f"{stats['skipped']} already existed"
             )
+
+        if category == "all":
+            valid = [w for lst in all_lists.values() for w, _ in lst]
+            pruned = wdb.prune_builtins(valid)
+            if pruned:
+                console.print(f"  [yellow]Pruned {pruned} removed built-in entries[/yellow]")
 
         total = wdb.stats()
         console.print(f"\n[green]Total words in DB: {total['total']}[/green]")
@@ -220,9 +227,15 @@ def preview(word, model, lang):
               help="Card cache path")
 @click.option("--no-review", is_flag=True,
               help="Auto-accept all cards without review")
+@click.option("--with-audio", is_flag=True,
+              help="Synthesize native English TTS audio via edge-tts")
+@click.option("--audio-dir", type=click.Path(), default=DEFAULT_AUDIO_DIR,
+              help="Audio cache directory")
+@click.option("--tts-voice", default=DEFAULT_EN_VOICE, show_default=True,
+              help="Edge TTS voice for English pronunciation")
 @click.option("-o", "--output", type=click.Path(), default=None,
               help="Output APKG path (auto-generated if omitted)")
-def add(words, model, lang, db, cache_db, no_review, output):
+def add(words, model, lang, db, cache_db, no_review, with_audio, audio_dir, tts_voice, output):
     """Add hand-picked words: generate cards, review, write APKG.
 
     Examples:
@@ -273,7 +286,11 @@ def add(words, model, lang, db, cache_db, no_review, output):
     # Build APKG
     cards_dict = {normalize_english(c.word): c for c in accepted}
     tags = ["auto-generated", "source::add"]
-    result_path = build_apkg(cards_dict, output_path=output, tags=tags, lang=lang)
+    result_path = build_apkg(
+        cards_dict, output_path=output, tags=tags, lang=lang,
+        with_audio=with_audio, audio_dir=audio_dir, tts_voice=tts_voice,
+        progress_callback=lambda msg: console.print(f"  {msg}"),
+    )
     console.print(
         f"\n[bold green]APKG created:[/bold green] {result_path}\n"
         f"  {len(accepted)} words ({len(accepted) * 2} cards: recognition + recall)"
@@ -441,6 +458,12 @@ def skip(words, reason, db):
               help="Word database path")
 @click.option("--cache-db", type=click.Path(), default=DEFAULT_CARD_CACHE,
               help="Card cache path")
+@click.option("--with-audio", is_flag=True,
+              help="Synthesize native English TTS audio via edge-tts")
+@click.option("--audio-dir", type=click.Path(), default=DEFAULT_AUDIO_DIR,
+              help="Audio cache directory")
+@click.option("--tts-voice", default=DEFAULT_EN_VOICE, show_default=True,
+              help="Edge TTS voice for English pronunciation")
 @click.option("--generate-missing", is_flag=True,
               help="Generate cards for uncached words before building")
 @click.option("--model", "-m", default=DEFAULT_MODEL,
@@ -455,8 +478,9 @@ def skip(words, reason, db):
 @click.option("--workers", "-j", type=click.IntRange(1, 32), default=1, show_default=True,
               help="Parallel API requests. Faster, but can hit your account's rate "
                    "limits; 429s are retried automatically with backoff.")
-def build_deck_cmd(category, deck_name, output, lang, db, cache_db, generate_missing,
-                   model, yes, refresh, force, workers):
+def build_deck_cmd(category, deck_name, output, lang, db, cache_db, with_audio,
+                   audio_dir, tts_voice, generate_missing, model, yes, refresh,
+                   force, workers):
     """Build an APKG deck from cached cards.
 
     Assembles all cached words (or a specific category) into an Anki deck.
@@ -537,7 +561,14 @@ def build_deck_cmd(category, deck_name, output, lang, db, cache_db, generate_mis
     if category:
         tags.append(f"category::{category}")
 
-    result_path = build_apkg(cards_dict, deck_name=deck_name, output_path=output, tags=tags, lang=lang)
+    def build_progress(msg):
+        console.print(f"  {msg}")
+
+    result_path = build_apkg(
+        cards_dict, deck_name=deck_name, output_path=output, tags=tags, lang=lang,
+        with_audio=with_audio, audio_dir=audio_dir, tts_voice=tts_voice,
+        progress_callback=build_progress,
+    )
     console.print(
         f"\n[bold green]Deck created:[/bold green] {result_path}\n"
         f"  {len(cards_dict)} words ({len(cards_dict) * 2} cards: recognition + recall)"

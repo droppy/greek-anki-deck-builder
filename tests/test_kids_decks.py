@@ -152,3 +152,44 @@ def test_russian_dict_sync_grammar_presets_overwrites_stale_cache(tmp_path):
 
         sync_grammar_presets([gw], 7, "girl", cache, cached)
         assert cached[gw.key]["translation"] == GRAMMAR_PRESETS[gw.key]["translation"]
+
+
+def test_russian_dict_batch_auto_splits_on_truncation(monkeypatch):
+    import json
+    from types import SimpleNamespace
+    import russian_dict.generator as gen_mod
+
+    words = [
+        RussianWord("яблоко", "apple", "noun", "food", "basic"),
+        RussianWord("банан", "banana", "noun", "food", "basic"),
+        RussianWord("сыр", "cheese", "noun", "food", "basic"),
+        RussianWord("суп", "soup", "noun", "food", "basic"),
+    ]
+    calls = []
+
+    class FakeMessages:
+        def create(self, **kwargs):
+            prompt = kwargs["messages"][0]["content"]
+            present = [w.russian for w in words if f'"{w.russian}"' in prompt]
+            calls.append(present)
+            if len(present) > 2:
+                return SimpleNamespace(
+                    stop_reason="max_tokens",
+                    usage=SimpleNamespace(output_tokens=16384),
+                    content=[SimpleNamespace(type="text", text='[{"word": "яблоко"}, {"word": "бан')],
+                )
+            payload = [{"word": w, "translation": w} for w in present]
+            return SimpleNamespace(
+                stop_reason="end_turn",
+                usage=SimpleNamespace(output_tokens=500),
+                content=[SimpleNamespace(type="text", text=json.dumps(payload, ensure_ascii=False))],
+            )
+
+    class FakeAnthropic:
+        def __init__(self, api_key=None):
+            self.messages = FakeMessages()
+
+    monkeypatch.setattr(gen_mod, "Anthropic", FakeAnthropic)
+    results = gen_mod.generate_words_batch(words, age=8, gender="girl", api_key="fake-key")
+    assert [r["word"] for r in results] == ["яблоко", "банан", "сыр", "суп"]
+    assert len(calls) == 3  # 1 truncated batch of 4 -> split into 2 + 2

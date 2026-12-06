@@ -512,7 +512,7 @@ idempotent operation can never be confused with the slow, billable, cache-overwr
   a template/CSS edit, or to finish a partial regenerate.
 - **Regenerate scripts take an optional category** (`all`, `awl`, `phrasal`, `idiom`,
   `household`, `emotions`, `parenting`, `health`, `workplace`, `finance`, `social`, `cultural`,
-  `relationships`) and an optional **worker count** (1-32, default 16). Empty or `all` means
+  `relationships`, `travel`, `discourse`) and an optional **worker count** (1-32, default 16). Empty or `all` means
   every category (only the missing/outdated cards in it); a typed `YES` is required first. `all` exists so a worker count
   can be given without picking a category: `build_thai_c1_regenerate.bat all 32`.
 - **Resumable.** The regenerate scripts use `--refresh`, which skips cards already current. After

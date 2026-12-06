@@ -31,6 +31,7 @@ python -m english_anki build-deck ^
   --deck-name "Eng-Thai C1" ^
   --db english_words.sq3 ^
   --cache-db english_card_cache_th.sq3 ^
+  --with-audio ^
   -o english_c1_thai.apkg
 
 if errorlevel 1 (

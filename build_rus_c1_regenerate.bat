@@ -16,7 +16,7 @@ REM    build_rus_c1_regenerate.bat awl 32           one category, 32 parallel
 REM    build_rus_c1_regenerate.bat all 8            ALL words, 8 parallel
 REM
 REM  Categories: all awl phrasal idiom household emotions parenting health
-REM              workplace finance social cultural relationships
+REM              workplace finance social cultural relationships travel discourse
 REM
 REM  WORKERS (2nd arg, 1-32, default 16) = API requests running at once.
 REM  Cost is identical whatever you pick - the same tokens are spent - only the
