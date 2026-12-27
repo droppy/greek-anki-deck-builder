@@ -13,7 +13,7 @@ if sys.platform == "win32":
         pass
 
 import click
-from rich.console import Console
+from anki_common.console import get_console
 from rich.panel import Panel
 from rich.table import Table
 
@@ -34,7 +34,7 @@ from .problems import (
     interleave_levels_banded,
 )
 
-console = Console()
+console = get_console()
 
 
 @click.group()

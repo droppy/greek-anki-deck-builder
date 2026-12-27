@@ -12,6 +12,9 @@ build/
 *.csv
 russian_abc_audio/
 russian_dict_audio/
+english_c1_audio/
+thai_ru_audio/
+thai_ru_images/
 
 # Environment
 .env

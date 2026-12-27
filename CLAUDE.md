@@ -73,14 +73,31 @@ greek-anki/
 │   │   └── word_prompt.txt          # Word card prompt (age/gender-tunable)
 │   └── english/
 │       └── card_prompt.txt          # C1+ English prompt (register, collocations, synonyms)
+├── thai_anki/                        # From-scratch Thai deck for Russian speakers relocating to Thailand
+│   ├── __init__.py
+│   ├── __main__.py                  # python -m thai_anki entrypoint
+│   ├── cli.py                       # Click CLI — stage/level/range filtering
+│   ├── config.py                    # 8 stages, 3 note types, dual looped+loopless Thai CSS
+│   ├── phonetics.py                 # Deterministic tone state machine, script unlock stage, 7 ร rules, G2P bridge
+│   ├── script_data.py               # 18 Stage-0 ear pairs + 44 consonants + vowels + reading rules
+│   ├── grammar_presets.py           # 25 Russian→Thai grammar concept cards with SVG Lego diagrams
+│   ├── phrases.py                   # 80/20 male-biased Thailand relocation, wife & in-laws phrases
+│   ├── lexicon_data.py              # Built-in ranked CEFR A1 & A2 Thailand vocabulary
+│   ├── freq_db.py                   # SQLite lexicon + optional wordfreq/PyThaiNLP/CSV corpus expansion
+│   ├── card_cache.py                # Fingerprinted SQLite cache (model + prompt_sha)
+│   ├── generator.py                 # Parallel claude-opus-5-5 card & script-mnemonic generator
+│   └── deck_builder.py              # Single-deck 3-model APKG assembler (dual-voice TTS, SVG→PNG, due=1..N)
+├── prompts/thai/
+│   ├── vocab_prompt_ru.txt          # Russian Thailand-relocation vocab & phrase prompt (80/20 male bias)
+│   └── script_prompt_ru.txt         # Russian Thai glyph visual/lookalike mnemonic + SVG prompt
 ├── pyproject.toml                   # PEP 621 packaging (all entry points)
 └── design.md                        # Greek deck design spec
 ```
 
 ## Shared Technical Details
 
-- API key stored via `keyring` in Windows Credential Manager (service: `greek-anki`, username: `anthropic-api-key`) — shared by all tools
-- All tools use the same `pyproject.toml` with separate entry points: `greek-anki`, `math-anki`, `russian-abc`, `russian-dict`, `english-anki`
+- API keys stored via `keyring` in Windows Credential Manager (service: `greek-anki`, usernames: `anthropic-api-key` and `gemini-api-key`) — shared across tools; `anki_common/llm_providers.py` also supports headless Google Antigravity CLI (`agy -p`) authenticated via Google One OAuth sign-in
+- All tools use the same `pyproject.toml` with separate entry points: `greek-anki`, `math-anki`, `russian-abc`, `russian-dict`, `english-anki`, `thai-anki`
 - `genanki.Package(deck, media_files=[...])` supports embedding images/audio in APKG — media referenced in card HTML as `<img src="filename.png">`
 - APKG media stored as indexed files (0, 1, 2...) with a JSON manifest mapping indices to filenames
 - Claude API JSON extraction: Claude sometimes returns a single `{}` dict instead of a `[{}]` array, especially with small batches or opus models. All generators handle this with `if isinstance(results, dict): results = [results]` before validating. If adding a new generator, always include this fallback after `_extract_json()`.
@@ -632,3 +649,57 @@ idempotent operation can never be confused with the slow, billable, cache-overwr
 - `build-deck` reads all words in rank range regardless of processed state (excludes only auto-skipped function words); uses deterministic deck ID from deck name
 - `enrich` command: finds cards with any empty field (Example/Comment/Collocations/Etymology), fills only empty fields from cache or API; uses `--no-review` for bulk runs; `--full` overwrites all generated fields; preserves GUID so Anki updates in place
 - `refresh` command: finds existing card by Back field, regenerates all other fields via API (force, bypasses cache), updates cache with new data, preserves GUID so Anki overwrites on import
+
+---
+
+## Thai Anki — From-Scratch Thai for Russian Speakers Relocating to Thailand
+
+### Key Details
+
+- Target persona: 41-year-old native Russian male (`ผม / ครับ`), married to a Thai spouse, preparing for everyday life and relocation in Thailand (~80% male speaker production / ~20% female interlocutor comprehension)
+- **Three interchangeable LLM providers (`--provider` / `-p` or `THAI_ANKI_PROVIDER`, shared via `anki_common/llm_providers.py`):**
+  - `agy`: Headless Google Antigravity CLI (`agy -p ... --output-format json`, piping prompts via `stdin` in an isolated empty temp `cwd`, default `batch_size=6`). Uses your personal **Google One (Google AI Pro / Ultra)** OAuth sign-in at zero extra API cost, supporting both Gemini 4 models (`gemini-4-carbon`, `gemini-4-neon`, etc.) and Antigravity's included Claude models (`--model claude-opus-5-5`)
+  - `gemini`: Direct Google Gemini Developer API (`GEMINI_API_KEY` or `set-gemini-key`, default model `gemini-pro-latest`, default `batch_size=4`, zero extra pip dependencies needed)
+  - `anthropic`: Direct Anthropic SDK (`ANTHROPIC_API_KEY` or `set-key`, default model `claude-opus-5-5`, default `batch_size=1`)
+- **8-Stage Adult Spiral Curriculum (`Stages 0..7`)** interleaved inside **one unified Anki deck (`"Thai from Scratch (RU)"`)** via monotonic `due = 1..N` across **3 purpose-built Note Types**:
+  - **Stage 0 (`A0`)**: 18 Ear & Articulatory Calibration minimal-pair cards (5 tones, `p` vs `pʰ` aspiration leveraging Russian tenuis `п/т/к`, vowel length, unreleased `-p̚/-t̚/-k̚`, initial `ง /ŋ/`, formal vs street `ร/ล`) with pitch-contour SVGs and dual male+female neural audio
+  - **Stage 1 (`A1.1`)**: 7 everyday Mid-class consonants (`ก จ ด ต บ ป อ`) + 8 long vowels + all 4 tone marks (`่ ้ ๊ ๋`, 1-to-1 tone mapping) + 100% decodable anchor words
+  - **Stage 2 (`A1.2`)**: 7 sonorants (`ง น ม ย ร ล ว`) + leading `ห นำ` + short/unwritten vowels + 4 special live vowels (`-ำ ใ- ไ- เ-า`) + core SVO, `ครับ/ค่ะ/คะ`, pronouns (`ผม/คุณ/พี่/ตัวเอง/คุณพ่อคุณแม่`), negation, questions
+  - **Stage 3 (`A1.3`)**: 7 twin High/Low pairs (`ข/ค ฉ/ช ถ/ท ผ/พ ฝ/ฟ ส/ซ ฮ`) + diphthongs + Low-class `+1` tone shift + aspect/time bricks (`จะ`, `กำลัง`, `แล้ว`, `เคย`, `...หรือยัง`) + Thai money (`หมื่น = 10,000`) & 6-zone clock (`โมง/บ่าย/ทุ่ม/ตี`)
+  - **Stage 4 (`A1.4`)**: 8 final consonant families (`แม่สะกด`) + clusters + **all 7 `ร` (`ro ruea`) rules/exceptions** (`Cr` clusters, `ทร → /s/`, silent `ร` in `จริง/สร้าง/เสร็จ/เศร้า`, `รร` *ro han*, final `-ร → -n`, silent `ร์` *karan*, vocalic `ฤ`) + 3 "to be" verbs (`เป็น/คือ/อยู่`), classifiers, and 3 "cans" (`ได้/เป็น/ไหว`)
+  - **Stage 5 (`A1.5`)**: Remaining Pali/Sanskrit consonants (`ณ ญ ศ ษ ธ ภ ฎ ฏ ฐ ฑ ฒ ฆ ฬ ฌ` + obsolete `ฃ/ฅ`) unlocked directly inside everyday words (`คุณ`, `ภาษา`, `ภรรยา`, `โทรศัพท์`, `ธนาคาร`) + serial directionals & `ให้`
+  - **Stage 6 (`A1`)**: Complete CEFR A1 frequency vocabulary & phrases (home/family/in-laws, street food customizations, 7-Eleven, PromptPay QR, Grab, clinics, pragmatic particles) — **3 sibling cards** (*Reading TH→RU*, *Audio-only Listening*, *Active Recall RU→TH*)
+  - **Stage 7 (`A2`)**: CEFR A2 relocation expansion (rentals/contracts, condo juristic `นิติบุคคล`, AC/utility repairs, driving/U-turns/gas stations, banking, marriage visa & 90-day report, `การ-/ความ-/น่า-/ขี้-` compounds) — **2 sibling cards** (*Reading* + *Listening*, `RecallFlag=""`)
+- **Strict Script-Unlock Invariant**: `freq_db.py` verifies `min_script_stage` (`phonetics.py`) for every Stage 1–5 item so zero untaught Thai characters ever appear during script acquisition
+- **Deterministic Phonetics + `ร`-Rule Guard**: `phonetics.py` computes consonant classes, tone state machine rules, all 7 `ร` exceptions, and optional `PyThaiNLP`/`TLTK` G2P IPA *before* calling Claude, preventing LLM tone hallucinations
+- **Dual Looped + Loopless Thai Typography**: Cards render traditional looped book script (`Noto Sans Thai Looped` / `Tahoma`) on Front and display a modern loopless signage preview (`Kanit` / `Leelawadee UI` / `Sukhumvit Set`) on Back; optional OFL `.ttf` files downloaded via `download-fonts` embed with Anki's `_` prefix
+- **Thai Neural TTS (`anki_common.tts`)**: Consonants use deterministic `-อ` carrier syllables (`กอ, กอ ไก่`), vowels use `อ`-carriers (`อา, สระ อา`), male lines use `th-TH-NiwatNeural`, and female lines (`ค่ะ/คะ`) automatically switch to `th-TH-PremwadeeNeural`
+
+### Thai Anki Commands
+
+```bash
+# Run via: python -m thai_anki <command>
+providers                                           # Check readiness of anthropic, agy (Google One), and gemini
+init-db [--import-corpus] [--max-words N]           # Seed built-in A1/A2 DB (+ optional wordfreq/PyThaiNLP expansion)
+import-csv CSV [--db DB]                            # Import custom frequency CSV
+curriculum [--stage S...]                           # Show 8-stage breakdown and card counts
+status [-p anthropic|agy|gemini] [--model M]        # Coverage + cache freshness (current/outdated/missing)
+preview [THAI...] [--stage S] [-n N] [--live] [-p P] # Inspect phonetics, ร-rules, and cached/live cards
+add THAI... [-p P] [--level A1|A2] [--speaker M|F]  # Add new daily-life words/phrases + build APKG
+skip THAI... [--reason R]                           # Mark entries skipped
+generate [-p anthropic|agy|gemini] [--model M] [--stage S...] [--level a1|a2|script|all] [--batch-size B] [-j N]
+build-deck [-p anthropic|agy|gemini] [--stage S...] [--level a1|a2|script|all] [-o FILE]
+download-fonts                                      # Download OFL _NotoSansThaiLooped & _Kanit TTFs for embedding
+cache-status                                        # Raw SQLite cache stats
+set-key / clear-key                                 # Shared Anthropic API key management
+set-gemini-key / clear-gemini-key                   # Shared Google AI Studio Gemini API key management
+```
+
+### Batch Scripts
+
+| Script | Provider / Billing | What it does |
+|---|---|---|
+| `build_thai_ru_from_cache.bat [a1\|a2\|script\|0..7]` | none (LLM-free) | Packages `thai_card_cache.sq3` + presets + cached/free Thai TTS into `thai_from_scratch_ru.apkg` |
+| `build_thai_ru_agy.bat [a1\|a2\|script\|0..7] [model] [workers]` | `agy` CLI (Google One plan) | Typed `YES` guard → resumable `generate -p agy --batch-size 6 --refresh` → `build-deck` |
+| `build_thai_ru_gemini.bat [a1\|a2\|script\|0..7] [workers] [model]` | `gemini` REST (`GEMINI_API_KEY`) | Typed `YES` guard → resumable `generate -p gemini --batch-size 4 --refresh` → `build-deck` |
+| `build_thai_ru_regenerate.bat [target] [workers] [provider] [model]` | `anthropic` default (or any `-p`) | Typed `YES` guard → resumable `generate --refresh -j N` → `build-deck` |

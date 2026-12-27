@@ -68,6 +68,19 @@ def _wrap_svg_html(svg: str, width: int, height: int, transparent: bool) -> str:
     )
 
 
+def _launch_chromium(p):
+    """Launch Playwright's bundled Chromium, falling back to installed Edge/Chrome."""
+    try:
+        return p.chromium.launch()
+    except Exception:
+        for channel in ("msedge", "chrome"):
+            try:
+                return p.chromium.launch(channel=channel)
+            except Exception:
+                continue
+        raise
+
+
 def render_svg_to_png(
     svg_content: str,
     output_path: str | Path,
@@ -84,7 +97,7 @@ def render_svg_to_png(
     html_doc = _wrap_svg_html(svg_content, vw, vh, transparent)
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = _launch_chromium(p)
         page = browser.new_page(viewport={"width": vw, "height": vh})
         page.set_content(html_doc)
         page.screenshot(path=str(output_path), omit_background=transparent)
@@ -137,7 +150,7 @@ def render_svgs_batch(
     from playwright.sync_api import sync_playwright
 
     with sync_playwright() as p:
-        browser = p.chromium.launch()
+        browser = _launch_chromium(p)
         page = browser.new_page(viewport={"width": width, "height": height})
 
         for i, (key, svg, filepath, h) in enumerate(to_render, start=1):

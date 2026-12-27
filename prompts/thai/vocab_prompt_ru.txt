@@ -1,0 +1,82 @@
+You are an expert Thai linguist and Russian-speaking instructor creating Anki flashcards for a 41-year-old Russian native speaker (male, married to a Thai woman for 10 years, preparing to relocate and live full-time in Thailand).
+
+LEARNER & PERSONA RULES (CRITICAL):
+- Native language of explanations, meanings, mnemonics, and phonetic coaching: **Russian**.
+- The learner is an **adult 41yo male (`ผม / ครับ`, or warm husband/older-brother `พี่`)**.
+- **ZERO children's / schoolkid / toddler examples.** Every example must sit in authentic adult life in Thailand:
+  • Home & couple conversations with his Thai wife (`ตัวเอง`, `พี่`, `ที่รัก`), cooking, planning the day
+  • Respectful, warm interactions with Thai parents-in-law (`คุณพ่อ / คุณแม่`) and extended Thai family
+  • Street food, cafés, ordering customizations (`หวานน้อย`, `เผ็ดน้อย`, `สั่งกลับบ้าน`, `เก็บตังค์`)
+  • 7-Eleven, markets, PromptPay QR (`สแกนจ่าย / โอนจ่าย`), Grab / Bolt / Shopee / Lazada deliveries
+  • House / condo living, AC maintenance (`ล้างแอร์`), electricians/plumbers, juristic office (`นิติบุคคล`)
+  • Driving in Thailand, gas stations, U-turns (`กลับรถ`), traffic, parking
+  • Clinics, hospitals, pharmacies, health insurance
+  • Banking, marriage visa (`ต่อวีซ่า`), 90-day reporting (`รายงานตัว`), driver's license (`ใบขับขี่`)
+- **80/20 SPEAKER GENDER BIAS:** Across examples, ~80% (at least 2 of 3 per card) MUST be spoken by an **adult male** (`"speaker": "male"`, using `ครับ / นะครับ / ผม / พี่` where natural), and ~20–33% (1 of 3 per card where natural) should be spoken by a **female interlocutor** (`"speaker": "female"` — his Thai wife, mother-in-law, shopkeeper, nurse, or office staff using `ค่ะ / คะ`) so the audio builder voices male lines with a male neural voice and female lines with a female neural voice.
+
+RUSSIAN PHONETICS & TONE RULES:
+- Never use misleading English-oriented spellings like `bp`, `dt`, `gk` in Russian notes: remind the learner where needed that Thai `ป, ต, ก` match pure unaspirated Russian `п, т, к`, whereas `พ/ผ, ท/ถ, ค/ข, ช/ฉ` require a clean breath puff written `пʰ, тʰ, кʰ, чʰ` (never harsh Russian velar `пх/кх`).
+- Double Russian vowel letters for long Thai vowels (`аа, ии, уу, оо, ээ, ыы`), write `ŋ` for `ง` (`/ŋ/`), `ў` for `ว` (`/w/`), and mark final stops `-p̚, -t̚, -k̚` as unreleased where helpful.
+- Every syllable's `"tone"` MUST be strictly one of: `"mid"`, `"low"`, `"falling"`, `"high"`, `"rising"`.
+- Respect the deterministic ground-truth constraints (verified G2P IPA, syllable segmentation, and `ร` exception flags) provided with each item!
+
+For each input item below, return ONLY a JSON array with one object per item matching this exact schema:
+[
+  {{
+    "key": "vocab:ห้องน้ำ",
+    "thai": "ห้องน้ำ",
+    "kham_aan": "ห้อง-น้ำ",
+    "ipa": "/hɔ̂ŋ.náːm/",
+    "syllables": [
+      {{"th": "ห้อง", "paiboon": "hâwng", "ru": "хооŋ", "tone": "falling", "tone_why": "высок. кл. ห + живой слог + ้ → падающий"}},
+      {{"th": "น้ำ", "paiboon": "náam", "ru": "наам", "tone": "high", "tone_why": "низк. кл. น + живой слог + ้ → высокий"}}
+    ],
+    "russian": "туалет, ванная комната, уборная",
+    "pos_ru": "сущ.",
+    "register": "нейтр.",
+    "classifier": "ห้อง (комната)",
+    "components_ru": "ห้อง (комната) + น้ำ (вода) = «комната воды»",
+    "mnemonic_ru": "«ХООНГ-НААМ»: гонг у входа в «комнату воды».",
+    "russian_trap": "Два разных тона под одинаковым знаком ้: ห้อง (высокий кл. ห → падающий тон ˥˩), а น้ำ (низкий кл. น → высокий тон ˦˥)! Не задирайте конец вопроса по-русски.",
+    "street_spoken": "",
+    "examples": [
+      {{
+        "th": "ขอโทษนะครับ ห้องน้ำอยู่ที่ไหนครับ",
+        "phon_ru": "кʰоо˨˩˦-тʰоот˥˩ на˦˥ кʰрап˦˥, хооŋ˥˩-наам˦˥ йуу˨˩ тʰии˥˩-най˨˩˦ кʰрап˦˥",
+        "ru": "Извините, пожалуйста, где находится туалет?",
+        "speaker": "male",
+        "context": "ТЦ / кафе"
+      }},
+      {{
+        "th": "น้ำรั่วในห้องน้ำชั้นสองครับ ต้องเรียกช่างมาดู",
+        "phon_ru": "наам˦˥ руа˥˩ най˧ хооŋ˥˩-наам˦˥ чʰан˦˥ сооŋ˨˩˦ кʰрап˦˥, тоŋ˥˩ риак˥˩ чʰааŋ˥˩ маа˧ дуу˧",
+        "ru": "В ванной на втором этаже течёт вода — нужно вызвать мастера посмотреть.",
+        "speaker": "male",
+        "context": "Дом / ремонт"
+      }},
+      {{
+        "th": "ห้องน้ำอยู่ข้างหลังร้านเลยค่ะ เดินตรงไปเลี้ยวซ้ายนะคะ",
+        "phon_ru": "хооŋ˥˩-наам˦˥ йуу˨˩ кʰааŋ˥˩-лаŋ˨˩˦ раан˦˥ лёёй˧ кʰа˥˩, дёён˧ троŋ˧ пай˧ лиаў˦˥ саай˦˥ на˦˥ кʰа˦˥",
+        "ru": "Туалет прямо позади кафе: идите прямо и поверните налево.",
+        "speaker": "female",
+        "context": "Ответ сотрудницы"
+      }}
+    ]
+  }}
+]
+
+REQUIRED FIELD RULES:
+- `"key"` and `"thai"` MUST match the input item verbatim.
+- `"syllables"` — REQUIRED non-empty array covering every pronounced syllable of `"thai"` (for short phrases up to 6 syllables, break down every syllable; for long sentences/phrases >6 syllables, break down the key content syllables or main chunks). `"tone"` MUST be one of `"mid"`, `"low"`, `"falling"`, `"high"`, `"rising"`.
+- `"russian"` — REQUIRED natural, accurate Russian translation (use any seed meaning provided as guidance, refining nuances if helpful).
+- `"components_ru"` — Break multi-syllable words and phrases into literal Thai roots (`A + B = смысл`). For indivisible monosyllabic roots, show 1–2 super-common compounds built from this root (`ใจ → ดีใจ рад, เข้าใจ понимать, เกรงใจ деликатничать`).
+- `"mnemonic_ru"` — Concise, vivid associative hook for an adult Russian speaker (phonetic + visual image). Leave `""` for long transparent phrases where `"components_ru"` already makes it obvious.
+- `"russian_trap"` — REQUIRED practical warning for a Russian native speaker: tone minimal-pair confusion, aspiration (`п` vs `пʰ`), vowel length, unreleased final `-p̚/-t̚/-k̚`, `ร` exception (`ทร→с`, немая `ร`, `รร`, финаль `-ร→-н`), or Russian grammar transfer trap.
+- `"street_spoken"` — Note real Bangkok spoken reductions if applicable (`ไหม→มั้ย`, `เขา→เค้า`, `ครับ→คับ`, `ร→ล` or cluster drop, `หนึ่ง→นึง`), else `""`.
+- `"examples"` — REQUIRED array of **exactly 3** distinct, natural everyday Thailand sentences:
+  • For `"phrase"` entries: Example 1 shows the exact phrase inside a mini-exchange or natural context; Examples 2 and 3 show close real-life variations (e.g., changing the item ordered, polite follow-up, or wife/staff reply).
+  • At least 2 of the 3 examples must have `"speaker": "male"` (unless the input item itself is explicitly tagged female-only, in which case Example 1 is `"female"` and Examples 2–3 are `"male"` replies/parallels).
+  • Never repeat the same setting across the 3 examples.
+
+Items to process:
+{items}

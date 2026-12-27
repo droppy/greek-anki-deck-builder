@@ -11,7 +11,7 @@ if sys.platform == "win32":
         pass
 
 import click
-from rich.console import Console
+from anki_common.console import get_console
 from rich.panel import Panel
 from rich.table import Table
 
@@ -21,7 +21,7 @@ from .deck_builder import build_apkg
 from .generator import generate_words, get_api_key, sync_grammar_presets
 from .vocabulary import get_themes, get_words
 
-console = Console()
+console = get_console()
 
 
 @click.group()

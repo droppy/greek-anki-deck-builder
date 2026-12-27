@@ -21,6 +21,8 @@ dependencies = [
 [project.optional-dependencies]
 dalle = ["openai>=1.0"]
 tts = ["edge-tts>=6.1"]
+gemini = ["google-genai>=1.0"]
+thai = ["pythainlp>=5.0", "tltk>=1.9", "wordfreq>=3.1", "edge-tts>=6.1"]
 dev = ["pytest>=7.0"]
 
 [project.scripts]
@@ -29,6 +31,7 @@ math-anki = "math_anki.cli:cli"
 russian-abc = "russian_abc.cli:cli"
 russian-dict = "russian_dict.cli:cli"
 english-anki = "english_anki.cli:cli"
+thai-anki = "thai_anki.cli:cli"
 
 [tool.setuptools.packages.find]
-include = ["anki_common*", "greek_anki*", "math_anki*", "russian_abc*", "russian_dict*", "english_anki*"]
+include = ["anki_common*", "greek_anki*", "math_anki*", "russian_abc*", "russian_dict*", "english_anki*", "thai_anki*"]

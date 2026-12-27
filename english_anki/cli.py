@@ -11,7 +11,7 @@ if sys.platform == "win32":
         pass
 
 import click
-from rich.console import Console
+from anki_common.console import get_console
 from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.table import Table
@@ -35,7 +35,7 @@ from .normalizer import normalize_english
 from .word_db import IN_ANKI, SKIPPED, WordDB
 from .wordlists import get_all_lists, get_stats
 
-console = Console()
+console = get_console()
 
 
 def _display_card(card: GeneratedCard):

@@ -18,7 +18,7 @@ if sys.platform == "win32":
         sys.stderr.reconfigure(encoding="utf-8")
 
 import click
-from rich.console import Console
+from anki_common.console import get_console
 from rich.panel import Panel
 from rich.prompt import Prompt
 from rich.table import Table
@@ -30,7 +30,7 @@ from .config import DEFAULT_APKG, DEFAULT_CARD_CACHE, DEFAULT_FREQ_DB, DEFAULT_M
 from .freq_list import IN_ANKI, SKIPPED, FreqDB
 from .matcher import find_match_in_anki, find_note_by_word, freq_word_in_anki, normalize_greek
 
-console = Console()
+console = get_console()
 
 
 @click.group()

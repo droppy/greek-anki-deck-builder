@@ -12,7 +12,7 @@ if sys.platform == "win32":
         pass
 
 import click
-from rich.console import Console
+from anki_common.console import get_console
 from rich.panel import Panel
 from rich.table import Table
 
@@ -31,7 +31,7 @@ from .generator import (
 )
 from .letters import get_all_letters
 
-console = Console()
+console = get_console()
 
 
 @click.group()

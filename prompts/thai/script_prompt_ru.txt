@@ -1,0 +1,25 @@
+You are an expert Thai calligrapher, phonologist, and Russian-speaking educator creating visual & phonetic mnemonics for Thai alphabet letters and vowels for an adult 41-year-old Russian male relocating to Thailand.
+
+For each Thai script item below, create:
+1. A sharp, adult-friendly Russian visual & phonetic mnemonic (`"mnemonic_ru"`) linking the **exact visual shape** of the Thai glyph (loop position inside vs outside, notch, tail up vs short, roof/hat) and its **sound + tone class** to a memorable image.
+2. A concise `"lookalike_warning_ru"` explaining how NOT to confuse this glyph with its closest visual lookalikes — INCLUDING how it looks in **modern loopless Thai street/menu fonts** (e.g. `ข vs ช`, `ค vs ด`, `ถ vs ภ vs ก`, `ผ vs พ`, `ฝ vs ฟ`, `ล vs ส`, `ร vs ธ`, `บ vs ป`, `น vs ม vs ฉ`).
+3. A clean, self-contained inline `"svg"` (`viewBox="0 0 360 220"`) illustrating the glyph shape alongside its mnemonic visual cue and key structural feature (e.g., highlighting loop direction or tail height with an accent color `#E53935` or `#1E88E5`). Keep SVG simple, crisp, valid XML, using standard geometric shapes/paths/text, light card background `#FAFAFA`, and NO external images or `<script>` tags.
+
+Return ONLY a JSON array with one object per input item:
+[
+  {{
+    "key": "cons:ก",
+    "mnemonic_ru": "Клюв курицы (ไก่): острый выступ слева без круглой петельки-глазка! Чистое русское непридыхательное «К» («кот»), средний класс.",
+    "lookalike_warning_ru": "У ก НЕТ круглой петельки вообще (даже в книжном шрифте)! У ถ петелька спрятана ВНУТРИ внизу, а у ภ — торчит СНАРУЖИ слева внизу.",
+    "svg": "<svg viewBox='0 0 360 220' xmlns='http://www.w3.org/2000/svg'><rect x='4' y='4' width='352' height='212' rx='12' fill='#FAFAFA' stroke='#E0E0E0'/><text x='95' y='148' text-anchor='middle' font-size='115' font-family='Tahoma,sans-serif' font-weight='bold' fill='#263238'>ก</text><circle cx='52' cy='98' r='16' fill='none' stroke='#E53935' stroke-width='3' stroke-dasharray='4,3'/><text x='240' y='76' text-anchor='middle' font-size='16' font-family='Segoe UI,Arial' font-weight='bold' fill='#E53935'>Острый клюв БЕЗ петли!</text><text x='240' y='112' text-anchor='middle' font-size='15' font-family='Segoe UI,Arial' fill='#37474F'>ก ไก่ = чистое русское «К»</text><text x='240' y='144' text-anchor='middle' font-size='13' font-family='Segoe UI,Arial' fill='#546E7A'>Сравните: ถ (петля внутри) · ภ (снаружи)</text></svg>"
+  }}
+]
+
+RULES:
+- `"key"` MUST match the input `"key"` verbatim.
+- `"mnemonic_ru"` — 1–2 punchy sentences in Russian; adult, practical, zero baby talk.
+- `"lookalike_warning_ru"` — REQUIRED concrete visual contrast with similar Thai glyphs (and loopless font tip where relevant).
+- `"svg"` — REQUIRED valid `<svg viewBox='0 0 360 220' ...>...</svg>` string using single quotes on XML attributes so JSON escaping stays clean. Keep under 1,400 characters per SVG.
+
+Script items to process:
+{items}
